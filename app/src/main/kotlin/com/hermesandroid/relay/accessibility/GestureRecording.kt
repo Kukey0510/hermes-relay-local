@@ -27,10 +27,13 @@ data class RecordedGesture(
     }
 }
 
+// Physical pixels: 24px classified normal finger jitter as swipes on high-resolution displays.
+private const val RECORDED_SWIPE_THRESHOLD_PX = 60.0
+
 fun classifyRecordedGesture(x: Int, y: Int, toX: Int, toY: Int,
     heldMs: Long, tStartMs: Long): RecordedGesture {
     val moved = hypot(toX.toDouble() - x, toY.toDouble() - y)
-    val kind = if (moved >= 24.0) "swipe" else if (heldMs >= 300) "long_press" else "tap"
+    val kind = if (moved >= RECORDED_SWIPE_THRESHOLD_PX) "swipe" else if (heldMs >= 300) "long_press" else "tap"
     val duration = when (kind) {
         "swipe" -> heldMs.coerceIn(100, 2_000)
         "long_press" -> heldMs.coerceIn(300, 5_000)
@@ -58,6 +61,7 @@ class GestureRecording {
     private var previousUpMs: Long? = null
     private var saved: JsonObject? = null
     val stepCount: Int get() = steps.size
+    val gestureCount: Int get() = gestures.size
 
     fun start(id: String): String? {
         if (state == State.RECORDING || state == State.PAUSED) return "already_recording"
@@ -104,10 +108,20 @@ class GestureRecording {
         if (!pendingSave) return null
         return buildJsonObject {
             put("ok", true); put("session_id", sessionId)
-            put("step_count", stepCount); put("gesture_count", gestures.size)
+            put("step_count", stepCount); put("gesture_count", gestureCount)
             put("gestures", JsonArray(gestures.map { it.json() }))
             put("steps", JsonArray(steps.map { Json.encodeToJsonElement(ScriptStepSerializer, it) }))
         }.also { saved = it; pendingSave = false }
+    }
+
+    /** Reopening controls clears terminal UI state without consuming the bridge's cached export. */
+    fun resetForControls(): Boolean {
+        if (state != State.STOPPED && state != State.LOST) return false
+        val lastSaved = saved
+        discard()
+        saved = lastSaved
+        sessionId = null
+        return true
     }
 
     fun result(): JsonObject? = saved

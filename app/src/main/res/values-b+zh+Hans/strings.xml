@@ -4638,6 +4638,9 @@
     <string name="recorder_save">保存</string>
     <string name="recorder_discard">丢弃</string>
     <string name="recorder_exit">退出</string>
-    <string name="recorder_exit_confirm">退出并丢弃未保存的录制？</string>
-    <string name="recorder_expand">%1$d 条步骤；展开或收起控件</string>
+    <string name="recorder_exit_confirm">关闭录制浮窗？</string>
+    <string name="recorder_expand">展开控件</string>
+    <string name="recorder_collapse">收起控件</string>
+    <string name="recorder_gesture_count">%1$d 个手势</string>
+    <string name="recorder_forward_failed">这一手没转发成功</string>
 </resources>

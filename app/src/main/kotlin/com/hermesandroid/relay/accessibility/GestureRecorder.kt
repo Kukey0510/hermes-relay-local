@@ -13,20 +13,22 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExitToApp
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Save
@@ -46,8 +48,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -69,8 +69,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -82,14 +82,13 @@ import kotlinx.serialization.json.put
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
-/** One axis, in pixels. Layout anchors only bound the delta; they never add to movement. */
+/** New window coordinate from one pointer frame; layout anchors are never added twice. */
 internal fun recorderDragDelta(
-    previous: Float, current: Float, layoutOffset: Int, translation: Float,
-    minOffset: Int, maxOffset: Int, activePointerId: Long, pointerId: Long,
+    currentLayoutX: Float, previousPointerX: Float, currentPointerX: Float,
+    min: Int, max: Int, activePointerId: Long = 0, pointerId: Long = activePointerId,
 ): Float {
-    if (pointerId != activePointerId) return 0f
-    val position = layoutOffset + translation
-    return (position + current - previous).coerceIn(minOffset.toFloat(), maxOffset.toFloat()) - position
+    if (pointerId != activePointerId) return currentLayoutX
+    return (currentLayoutX + currentPointerX - previousPointerX).coerceIn(min.toFloat(), max.toFloat())
 }
 
 internal fun recorderSnapX(position: Int, right: Int, screenWidth: Int): Int = when {
@@ -122,9 +121,8 @@ class GestureRecorder(private val service: HermesAccessibilityService) {
     private var expanded by mutableStateOf(false)
     private var exitPanel by mutableStateOf(false)
     private var controlsDragging = false
-    private var dragRight = 0
-    private var dragTop = 0
-    private var dragBottom = 0
+    private var dragLayoutX = 0f
+    private var dragLayoutY = 0f
     private var resumeAfterPrompt = false
     private val idleTimeout = Runnable {
         Log.w(TAG, "recorder inactive for 30 minutes; discarding session")
@@ -137,6 +135,10 @@ class GestureRecorder(private val service: HermesAccessibilityService) {
     fun showControls(): JsonObject {
         gate()?.let { return error(it) }
         return try {
+            resetControlsSession()
+            if (!forwardingActive && (model.state == GestureRecording.State.RECORDING || model.state == GestureRecording.State.PAUSED)) {
+                mountCapture()
+            }
             mountControls()
             activity()
             status()
@@ -187,12 +189,7 @@ class GestureRecorder(private val service: HermesAccessibilityService) {
         inputEpoch++
         return try {
             mountCapture()
-            // Both windows have the same type: attach controls last to ensure their z order.
-            controls?.let { view ->
-                val layout = checkNotNull(controlParams)
-                wm.removeViewImmediate(view)
-                wm.addView(view, layout)
-            } ?: mountControls()
+            mountControls()
             expanded = false
             refresh()
             status()
@@ -268,14 +265,17 @@ class GestureRecorder(private val service: HermesAccessibilityService) {
         layout.flags = if (touchable) layout.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
             else layout.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         layout.alpha = alpha
-        runCatching { wm.updateViewLayout(view, layout) }.onFailure { close(lost = true) }
+        runCatching { wm.updateViewLayout(view, layout) }.onFailure {
+            Log.w(TAG, "recorder window layout failed", it)
+        }
     }
 
     /** Lifecycle callbacks are on main. Android removes the process-owned windows on process death. */
     fun close(lost: Boolean) {
         inputEpoch++
-        if (lost || model.result() == null) model.discard(lost)
-        if (!lost) prefs.edit().putBoolean("unfinished", false).apply()
+        val active = model.state == GestureRecording.State.RECORDING || model.state == GestureRecording.State.PAUSED
+        if (lost || (!active && model.result() == null)) model.discard(lost)
+        if (!lost && !active) prefs.edit().putBoolean("unfinished", false).apply()
         // Let an already injected stroke reach its callback. Script startup joins it before
         // taking control; cancelling only the coroutine would leave Android's stroke running.
         removeWindows()
@@ -290,6 +290,7 @@ class GestureRecorder(private val service: HermesAccessibilityService) {
     private fun status(): JsonObject = buildJsonObject {
         put("ok", true); put("session_id", model.sessionId)
         put("state", model.state.name.lowercase()); put("step_count", model.stepCount)
+        put("gesture_count", model.gestureCount)
     }
 
     private fun error(code: String): JsonObject = buildJsonObject {
@@ -319,14 +320,35 @@ class GestureRecorder(private val service: HermesAccessibilityService) {
             // rawX/rawY and injected gestures share physical screen coordinates, including insets.
             if (android.os.Build.VERSION.SDK_INT >= 30) setFitInsetsTypes(0)
         }
+        if (service.hasRecorderConfirmation) {
+            layout.flags = layout.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            layout.alpha = 0f
+        }
         // CI-UNVERIFIED: verify full-display raw pixel coordinates and insets on the target phone.
         wm.addView(view, layout)
         capture = view
         captureParams = layout
+        // A remounted full-screen capture must stay below the existing controls.
+        controls?.let { control ->
+            val controlLayout = checkNotNull(controlParams)
+            wm.removeViewImmediate(control)
+            wm.addView(control, controlLayout)
+        }
+    }
+
+    private fun resetControlsSession() {
+        if (model.resetForControls()) {
+            expanded = false
+            exitPanel = false
+            resumeAfterPrompt = false
+            prefs.edit().putBoolean("unfinished", false).apply()
+            refresh()
+        }
     }
 
     private fun mountControls() {
         if (controls != null) return
+        resetControlsSession()
         val lifecycleOwner = RecorderWindowOwner()
         owner = lifecycleOwner
         lifecycleOwner.start()
@@ -338,7 +360,7 @@ class GestureRecorder(private val service: HermesAccessibilityService) {
             setContent {
                 @Suppress("UNUSED_VARIABLE") val observedVersion = version
                 MaterialTheme {
-                    Column(Modifier.background(Color(0xDD222222), RoundedCornerShape(16.dp))) {
+                    Column(Modifier.widthIn(max = 240.dp).background(Color(0xDD222222), RoundedCornerShape(16.dp))) {
                         val recording = model.state == GestureRecording.State.RECORDING
                         val paused = model.state == GestureRecording.State.PAUSED
                         val primaryLabel = stringResource(when {
@@ -347,8 +369,7 @@ class GestureRecorder(private val service: HermesAccessibilityService) {
                             paused -> R.string.recorder_resume
                             else -> R.string.recorder_start
                         })
-                        val countLabel = stringResource(R.string.recorder_expand, model.stepCount)
-                        Box(Modifier.size(44.dp).pointerInput(Unit) {
+                        Row(Modifier.height(44.dp).pointerInput(Unit) {
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                                 prepareControlsDrag()
@@ -385,12 +406,11 @@ class GestureRecorder(private val service: HermesAccessibilityService) {
                                     expanded = true
                                 }
                             }
-                        }) {
+                        }, verticalAlignment = Alignment.CenterVertically) {
                             IconButton(
                                 modifier = Modifier.size(44.dp),
                                 onClick = {
-                                    if (model.pendingSave) expanded = !expanded
-                                    else local {
+                                    if (!model.pendingSave) local {
                                         when (model.state) {
                                             GestureRecording.State.RECORDING -> transition(model.pause())
                                             GestureRecording.State.PAUSED -> transition(model.resume())
@@ -406,34 +426,34 @@ class GestureRecorder(private val service: HermesAccessibilityService) {
                                 }, primaryLabel, tint = if (recording) Color.Red else Color.White,
                                     modifier = Modifier.size(22.dp))
                             }
-                            // The badge is also the short-tap expansion handle; the main icon acts directly.
-                            Box(Modifier.align(Alignment.TopEnd).size(18.dp)
-                                .background(Color(0xFF555555), RoundedCornerShape(9.dp))
-                                .clickable { activity(); expanded = !expanded }
-                                .semantics { contentDescription = countLabel }, contentAlignment = Alignment.Center) {
-                                Text(model.stepCount.toString(), color = Color.White, fontSize = 9.sp, maxLines = 1)
+                            Text(stringResource(R.string.recorder_gesture_count, model.gestureCount),
+                                color = Color.White, fontSize = 12.sp, maxLines = 1,
+                                modifier = Modifier.widthIn(max = 120.dp).padding(horizontal = 4.dp))
+                            IconButton(modifier = Modifier.size(44.dp), onClick = { activity(); expanded = !expanded }) {
+                                Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                    stringResource(if (expanded) R.string.recorder_collapse else R.string.recorder_expand),
+                                    tint = Color.White)
                             }
                         }
                         if (expanded) {
                             Row {
-                                if (model.pendingSave) {
-                                    IconButton(onClick = { local { saveResult() } }) {
-                                        Icon(Icons.Default.Save, stringResource(R.string.recorder_save), tint = Color.White)
-                                    }
-                                    IconButton(onClick = {
-                                        activity()
-                                        model.discard()
-                                        prefs.edit().putBoolean("unfinished", false).apply()
-                                        refresh()
-                                    }) {
-                                        Icon(Icons.Default.Delete, stringResource(R.string.recorder_discard), tint = Color.White)
-                                    }
-                                } else {
-                                    IconButton(enabled = recording || paused, onClick = { local { stop(save = false) } }) {
-                                        Icon(Icons.Default.Stop, stringResource(R.string.recorder_stop))
-                                    }
+                                IconButton(modifier = Modifier.size(44.dp), enabled = recording || paused,
+                                    onClick = { local { stop(save = false) } }) {
+                                    Icon(Icons.Default.Stop, stringResource(R.string.recorder_stop))
                                 }
-                                IconButton(onClick = { activity(); exitPanel = !exitPanel }) {
+                                IconButton(modifier = Modifier.size(44.dp), enabled = model.pendingSave,
+                                    onClick = { local { saveResult() } }) {
+                                    Icon(Icons.Default.Save, stringResource(R.string.recorder_save))
+                                }
+                                IconButton(modifier = Modifier.size(44.dp), enabled = model.pendingSave, onClick = {
+                                    activity()
+                                    model.discard()
+                                    prefs.edit().putBoolean("unfinished", false).apply()
+                                    refresh()
+                                }) {
+                                    Icon(Icons.Default.Delete, stringResource(R.string.recorder_discard))
+                                }
+                                IconButton(modifier = Modifier.size(44.dp), onClick = { activity(); exitPanel = !exitPanel }) {
                                     Icon(Icons.Default.Close, stringResource(R.string.recorder_exit), tint = Color.White)
                                 }
                             }
@@ -478,24 +498,28 @@ class GestureRecorder(private val service: HermesAccessibilityService) {
     }
 
     private fun prepareControlsDrag() {
-        val view = controls ?: return
-        val bounds = screenBounds()
-        val (top, bottom) = controlVerticalInsets(view)
-        // Cache geometry once per gesture, keeping metrics/inset allocations out of pointer frames.
-        dragRight = (bounds.width() - view.width).coerceAtLeast(0)
-        dragTop = top
-        dragBottom = (bounds.height() - view.height - bottom).coerceAtLeast(top)
+        val layout = controlParams ?: return
+        // Keep fractional coordinates across frames; read the window anchor only on pointer down.
+        dragLayoutX = layout.x.toFloat()
+        dragLayoutY = layout.y.toFloat()
         controlsDragging = true
     }
 
     private fun moveControls(previousX: Float, previousY: Float, x: Float, y: Float,
         activePointerId: Long, pointerId: Long) {
+        if (activePointerId != pointerId) return
         val view = controls ?: return
         val layout = controlParams ?: return
-        view.translationX += recorderDragDelta(previousX, x, layout.x, view.translationX,
-            0, dragRight, activePointerId, pointerId)
-        view.translationY += recorderDragDelta(previousY, y, layout.y, view.translationY,
-            dragTop, dragBottom, activePointerId, pointerId)
+        // Follow the pointer immediately. Clamp and optional edge snap happen once on release.
+        dragLayoutX = recorderDragDelta(dragLayoutX, previousX, x, Int.MIN_VALUE, Int.MAX_VALUE,
+            activePointerId, pointerId)
+        dragLayoutY = recorderDragDelta(dragLayoutY, previousY, y, Int.MIN_VALUE, Int.MAX_VALUE,
+            activePointerId, pointerId)
+        layout.x = dragLayoutX.roundToInt()
+        layout.y = dragLayoutY.roundToInt()
+        runCatching { wm.updateViewLayout(view, layout) }.onFailure {
+            Log.w(TAG, "recorder control drag failed", it)
+        }
     }
 
     private fun controlVerticalInsets(view: View): Pair<Int, Int> =
@@ -527,21 +551,17 @@ class GestureRecorder(private val service: HermesAccessibilityService) {
 
     private fun snapControls() {
         controlsDragging = false
-        val view = controls ?: return
         val layout = controlParams ?: return
-        layout.x += view.translationX.roundToInt()
-        layout.y += view.translationY.roundToInt()
-        // Commit once on release, then clear the visual translation. Alpha stays fixed throughout.
         clampControls(snap = true)
-        view.translationX = 0f
-        view.translationY = 0f
         prefs.edit().putInt("x", layout.x).putInt("y", layout.y).apply()
     }
 
     private fun removeCapture() {
-        val view = capture
-        capture = null; captureParams = null
-        if (view != null) remove(view)
+        val view = capture ?: return
+        // Forwarding requires synchronous removal, never an alpha/flag-only input workaround.
+        wm.removeViewImmediate(view)
+        capture = null
+        captureParams = null
     }
 
     private fun screenBounds(): android.graphics.Rect {
@@ -568,10 +588,19 @@ class GestureRecorder(private val service: HermesAccessibilityService) {
 
     private fun removeWindows() {
         handler.removeCallbacks(idleTimeout)
-        removeCapture()
+        capture?.let { remove(it) }
+        capture = null; captureParams = null
         controls?.let { remove(it) }
         controls = null; controlParams = null
         owner?.stop(); owner = null
+    }
+
+    private fun recorderAuthorityLost(): Boolean = ScriptRuntime.isRunning() ||
+        !service.isMasterEnabled() || HermesAccessibilityService.instance !== service
+
+    private fun forwardFailed(message: String?) {
+        Log.w(TAG, "recorder forward failed: $message")
+        Toast.makeText(service, R.string.recorder_forward_failed, Toast.LENGTH_SHORT).show()
     }
 
     private inner class CaptureView : View(service) {
@@ -587,7 +616,7 @@ class GestureRecorder(private val service: HermesAccessibilityService) {
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
             activity()
-            if (ScriptRuntime.isRunning() || !service.isMasterEnabled()) { close(lost = true); return true }
+            if (recorderAuthorityLost()) { close(lost = true); return true }
             if (forwardingActive) return true
             if (event.pointerCount != 1) { touching = false; return true }
             when (event.actionMasked) {
@@ -607,14 +636,8 @@ class GestureRecorder(private val service: HermesAccessibilityService) {
                     refresh()
                     forwardingActive = true
                     forwarding = scope.launch {
-                        val layout = captureParams ?: run { forwardingActive = false; return@launch }
                         try {
-                            // CI-UNVERIFIED: Android 12+ must pass injected input to the game without a
-                            // self-capture loop; alpha=0 AND NOT_TOUCHABLE must be applied before dispatch.
-                            layout.flags = layout.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                            layout.alpha = 0f
-                            wm.updateViewLayout(this@CaptureView, layout)
-                            delay(16) // Give WindowManager a frame to install the new input region.
+                            removeCapture()
                             Log.i(TAG, "session=${model.sessionId} finger_up_ms=$up dispatch_ms=${SystemClock.uptimeMillis()} kind=${gesture.kind}")
                             val result = withTimeout(6_000) {
                                 when (gesture.kind) {
@@ -623,23 +646,30 @@ class GestureRecorder(private val service: HermesAccessibilityService) {
                                     else -> service.actionExecutor.swipe(gesture.x, gesture.y, gesture.toX, gesture.toY, gesture.durationMs)
                                 }
                             }
-                            // CI-UNVERIFIED: correlate these callbacks with actual game responses for ten taps;
-                            // dispatch completion alone does not prove the <=200ms game-response target.
+                            // Dispatch completion alone does not prove delivery to the game.
                             Log.i(TAG, "session=${model.sessionId} callback_ms=${SystemClock.uptimeMillis()} finger_up_ms=$up ok=${result.ok}")
-                            if (!result.ok) close(lost = true)
+                            if (!result.ok) forwardFailed(result.error)
+                        } catch (timeout: TimeoutCancellationException) {
+                            forwardFailed(timeout.message)
                         } catch (cancel: CancellationException) {
-                            close(lost = true)
+                            if (recorderAuthorityLost()) close(lost = true)
                             throw cancel
                         } catch (failure: Exception) {
-                            Log.w(TAG, "recorder forwarding failed", failure)
-                            close(lost = true)
+                            forwardFailed(failure.message)
                         } finally {
                             forwardingActive = false
-                            if (capture === this@CaptureView && !service.hasRecorderConfirmation) {
-                                layout.flags = layout.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
-                                layout.alpha = 1f
-                                runCatching { wm.updateViewLayout(this@CaptureView, layout) }
-                                    .onFailure { close(lost = true) }
+                            if (recorderAuthorityLost()) {
+                                close(lost = true)
+                            } else if (controls != null &&
+                                (model.state == GestureRecording.State.RECORDING || model.state == GestureRecording.State.PAUSED)) {
+                                runCatching {
+                                    mountCapture()
+                                    // mountCapture creates fresh params. Never reuse the removed window's layout.
+                                    val restoredCapture = checkNotNull(capture)
+                                    val restoredLayout = checkNotNull(captureParams)
+                                    val touchable = !service.hasRecorderConfirmation
+                                    windowTouchable(restoredCapture, restoredLayout, touchable, if (touchable) 1f else 0f)
+                                }.onFailure { Log.w(TAG, "recorder capture restore failed", it) }
                             }
                         }
                     }

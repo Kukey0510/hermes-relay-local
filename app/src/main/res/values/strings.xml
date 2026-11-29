@@ -4783,6 +4783,9 @@
     <string name="recorder_save">Save</string>
     <string name="recorder_discard">Discard</string>
     <string name="recorder_exit">Exit</string>
-    <string name="recorder_exit_confirm">Exit and discard unsaved recording?</string>
-    <string name="recorder_expand">%1$d steps; expand or collapse controls</string>
+    <string name="recorder_exit_confirm">Close recorder controls?</string>
+    <string name="recorder_expand">Expand controls</string>
+    <string name="recorder_collapse">Collapse controls</string>
+    <string name="recorder_gesture_count">%1$d gestures</string>
+    <string name="recorder_forward_failed">This gesture could not be forwarded</string>
 </resources>
