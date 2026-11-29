@@ -4629,4 +4629,15 @@
     <string name="scripts_tags_empty">还没有标签</string>
     <string name="scripts_filter_games">游戏</string>
     <string name="scripts_filter_scenes">场景</string>
+
+    <!-- Gesture recorder controls -->
+    <string name="recorder_start">开始</string>
+    <string name="recorder_pause">暂停</string>
+    <string name="recorder_resume">继续</string>
+    <string name="recorder_stop">停止</string>
+    <string name="recorder_save">保存</string>
+    <string name="recorder_discard">丢弃</string>
+    <string name="recorder_exit">退出</string>
+    <string name="recorder_exit_confirm">退出并丢弃未保存的录制？</string>
+    <string name="recorder_expand">%1$d 条步骤；展开或收起控件</string>
 </resources>

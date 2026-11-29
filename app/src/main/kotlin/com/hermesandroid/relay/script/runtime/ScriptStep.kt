@@ -71,9 +71,11 @@ sealed interface ScriptStep {
         val until: String? = null, val steps: List<ScriptStep> = emptyList(),
         override val id: String? = null, override val timeoutMs: Long? = null,
         override val retries: Int = 0, val timesFrom: String? = null,
-        val untilCondition: LoopUntil? = null) : ScriptStep
+        val untilCondition: UntilCondition? = null) : ScriptStep
+    sealed interface UntilCondition
     /** Object-form until; keeping it separate preserves the legacy String property and JSON shape. */
-    data class LoopUntil(val page: String, val spec: String? = null)
+    data class LoopUntil(val page: String, val spec: String? = null) : UntilCondition
+    data class VarUntil(val name: String, val equals: String) : UntilCondition
     /** wait_ms defaults to 0 and is clamped to 0..90_000 ms. */
     data class Launch(val packageName: String? = null, val waitMs: Long = 0,
         override val id: String? = null, override val timeoutMs: Long? = null,
@@ -239,11 +241,23 @@ object ScriptStepSerializer : KSerializer<ScriptStep> {
                         null
                     }
                     is JsonObject -> {
-                        val page = until["page"] as? JsonPrimitive
-                        require(page != null && page.isString) { "until.page must be a string" }
-                        val spec = until["spec"]?.takeUnless { it == JsonNull }
-                        require(spec == null || spec is JsonPrimitive && spec.isString) { "until.spec must be a string" }
-                        ScriptStep.LoopUntil(page.content, (spec as? JsonPrimitive)?.content)
+                        when {
+                            "page" in until -> {
+                                val page = until["page"] as? JsonPrimitive
+                                require(page != null && page.isString) { "until.page must be a string" }
+                                val spec = until["spec"]?.takeUnless { it == JsonNull }
+                                require(spec == null || spec is JsonPrimitive && spec.isString) { "until.spec must be a string" }
+                                ScriptStep.LoopUntil(page.content, (spec as? JsonPrimitive)?.content)
+                            }
+                            "var" in until -> {
+                                val name = until["var"] as? JsonPrimitive
+                                val equals = until["equals"] as? JsonPrimitive
+                                require(name != null && name.isString) { "until.var must be a string" }
+                                require(equals != null && equals.isString) { "until.equals must be a string" }
+                                ScriptStep.VarUntil(name.content, equals.content)
+                            }
+                            else -> error("until object must contain 'page' or 'var'")
+                        }
                     }
                     else -> error("until must be a string or condition object")
                 }
@@ -380,12 +394,17 @@ object ScriptStepSerializer : KSerializer<ScriptStep> {
                 putSteps("then", value.thenSteps); putSteps("else", value.elseSteps) }
             is ScriptStep.Loop -> { put("op", "loop"); put("times", value.times)
                 put("max_total_ms", value.maxTotalMs); value.timesFrom?.let { put("times_from", it) }
-                if (value.untilCondition != null) {
-                    val condition = linkedMapOf<String, kotlinx.serialization.json.JsonElement>(
-                        "page" to JsonPrimitive(value.untilCondition.page))
-                    value.untilCondition.spec?.let { condition["spec"] = JsonPrimitive(it) }
-                    fields["until"] = JsonObject(condition)
-                } else value.until?.let { put("until", it) }
+                when (val until = value.untilCondition) {
+                    is ScriptStep.LoopUntil -> {
+                        val condition = linkedMapOf<String, kotlinx.serialization.json.JsonElement>(
+                            "page" to JsonPrimitive(until.page))
+                        until.spec?.let { condition["spec"] = JsonPrimitive(it) }
+                        fields["until"] = JsonObject(condition)
+                    }
+                    is ScriptStep.VarUntil -> fields["until"] = JsonObject(mapOf(
+                        "var" to JsonPrimitive(until.name), "equals" to JsonPrimitive(until.equals)))
+                    null -> value.until?.let { put("until", it) }
+                }
                 putSteps("steps", value.steps) }
             is ScriptStep.ForceStop -> { put("op", "force_stop"); put("package", value.packageName); put("wait_ms", value.waitMs) }
             is ScriptStep.Launch -> { put("op", "launch"); value.packageName?.let { put("package", it) }; put("wait_ms", value.waitMs) }

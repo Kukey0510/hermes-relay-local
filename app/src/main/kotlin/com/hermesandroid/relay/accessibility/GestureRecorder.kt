@@ -13,27 +13,43 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.ExitToApp
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -45,6 +61,7 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.hermesandroid.relay.R
 import com.hermesandroid.relay.script.runtime.ScriptRuntime
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -64,6 +81,22 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.math.hypot
 import kotlin.math.roundToInt
+
+/** One axis, in pixels. Layout anchors only bound the delta; they never add to movement. */
+internal fun recorderDragDelta(
+    previous: Float, current: Float, layoutOffset: Int, translation: Float,
+    minOffset: Int, maxOffset: Int, activePointerId: Long, pointerId: Long,
+): Float {
+    if (pointerId != activePointerId) return 0f
+    val position = layoutOffset + translation
+    return (position + current - previous).coerceIn(minOffset.toFloat(), maxOffset.toFloat()) - position
+}
+
+internal fun recorderSnapX(position: Int, right: Int, screenWidth: Int): Int = when {
+    position <= screenWidth * 0.1f -> 0
+    right - position <= screenWidth * 0.1f -> right
+    else -> position
+}
 
 /** Service-owned; constructing this object never mounts a window. All mutations run on main. */
 class GestureRecorder(private val service: HermesAccessibilityService) {
@@ -86,8 +119,12 @@ class GestureRecorder(private val service: HermesAccessibilityService) {
     private var startedAt = 0L
     private var inputEpoch = 0L
     private var version by mutableStateOf(0)
-    private var expanded by mutableStateOf(true)
+    private var expanded by mutableStateOf(false)
     private var exitPanel by mutableStateOf(false)
+    private var controlsDragging = false
+    private var dragRight = 0
+    private var dragTop = 0
+    private var dragBottom = 0
     private var resumeAfterPrompt = false
     private val idleTimeout = Runnable {
         Log.w(TAG, "recorder inactive for 30 minutes; discarding session")
@@ -156,9 +193,7 @@ class GestureRecorder(private val service: HermesAccessibilityService) {
                 wm.removeViewImmediate(view)
                 wm.addView(view, layout)
             } ?: mountControls()
-            // Stays expanded while recording: the whole point of the floating window is that
-            // Stop/Pause are reachable without re-expanding the ball first.
-            expanded = true
+            expanded = false
             refresh()
             status()
         } catch (failure: Exception) {
@@ -303,70 +338,114 @@ class GestureRecorder(private val service: HermesAccessibilityService) {
             setContent {
                 @Suppress("UNUSED_VARIABLE") val observedVersion = version
                 MaterialTheme {
-                    Column(Modifier.width(144.dp).background(Color(0xDD222222), RoundedCornerShape(24.dp)).padding(4.dp)) {
-                        val label = when (model.state) {
-                            GestureRecording.State.RECORDING -> "● ${model.stepCount}"
-                            GestureRecording.State.PAUSED -> "❙❙ ${model.stepCount}"
-                            GestureRecording.State.STOPPED -> "REC ${model.stepCount}"
-                            else -> "REC"
-                        }
-                        val color = when (model.state) {
-                            GestureRecording.State.RECORDING -> Color.Red
-                            GestureRecording.State.PAUSED -> Color.Yellow
-                            else -> Color.LightGray
-                        }
-                        Box(Modifier.width(136.dp).heightIn(min = 48.dp).pointerInput(Unit) {
+                    Column(Modifier.background(Color(0xDD222222), RoundedCornerShape(16.dp))) {
+                        val recording = model.state == GestureRecording.State.RECORDING
+                        val paused = model.state == GestureRecording.State.PAUSED
+                        val primaryLabel = stringResource(when {
+                            model.pendingSave -> R.string.recorder_stop
+                            recording -> R.string.recorder_pause
+                            paused -> R.string.recorder_resume
+                            else -> R.string.recorder_start
+                        })
+                        val countLabel = stringResource(R.string.recorder_expand, model.stepCount)
+                        Box(Modifier.size(44.dp).pointerInput(Unit) {
                             awaitEachGesture {
-                                val down = awaitFirstDown(requireUnconsumed = false)
-                                down.consume()
-                                val initialLayout = controlParams
-                                val origin = down.position + androidx.compose.ui.geometry.Offset(
-                                    initialLayout?.x?.toFloat() ?: 0f, initialLayout?.y?.toFloat() ?: 0f)
-                                var previous = origin
+                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                prepareControlsDrag()
+                                var totalX = 0f
+                                var totalY = 0f
                                 var dragging = false
                                 var cancelled = false
                                 var upTime = down.uptimeMillis
-                                do {
-                                    val event = awaitPointerEvent()
-                                    val change = event.changes.firstOrNull { it.id == down.id }
-                                    if (change == null || event.changes.size != 1) { cancelled = true; break }
-                                    val layout = controlParams
-                                    val position = change.position + androidx.compose.ui.geometry.Offset(
-                                        layout?.x?.toFloat() ?: 0f, layout?.y?.toFloat() ?: 0f)
-                                    val movement = position - previous
-                                    val delta = position - origin
-                                    previous = position
-                                    if (hypot(delta.x.toDouble(), delta.y.toDouble()) > 12.dp.toPx()) dragging = true
-                                    if (dragging) moveControls(movement.x, movement.y, dragging = true)
-                                    change.consume()
-                                    upTime = change.uptimeMillis
-                                    val pressed = change.pressed
-                                } while (pressed)
-                                if (dragging) snapControls()
-                                else if (!cancelled) {
-                                    activity()
-                                    if (upTime - down.uptimeMillis > 300) { exitPanel = true; expanded = true }
-                                    else expanded = !expanded
+                                try {
+                                    do {
+                                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                                        val change = event.changes.firstOrNull { it.id == down.id }
+                                        if (change == null) { cancelled = true; break }
+                                        totalX += change.position.x - change.previousPosition.x
+                                        totalY += change.position.y - change.previousPosition.y
+                                        if (hypot(totalX.toDouble(), totalY.toDouble()) > 12.dp.toPx()) dragging = true
+                                        if (dragging) {
+                                            moveControls(change.previousPosition.x, change.previousPosition.y,
+                                                change.position.x, change.position.y, down.id.value, change.id.value)
+                                            change.consume()
+                                        }
+                                        upTime = change.uptimeMillis
+                                        if (!change.pressed && !dragging && upTime - down.uptimeMillis > 300) {
+                                            // Consume before child click handlers see this release.
+                                            change.consume()
+                                        }
+                                    } while (change.pressed)
+                                } finally {
+                                    if (dragging) snapControls() else controlsDragging = false
+                                }
+                                activity()
+                                if (!dragging && !cancelled && upTime - down.uptimeMillis > 300) {
+                                    exitPanel = true
+                                    expanded = true
                                 }
                             }
-                        }, contentAlignment = Alignment.Center) { Text(label, color = color) }
-                        if (expanded) {
-                            if (model.pendingSave) {
-                                Text("${model.stepCount} 条步骤", color = Color.White)
-                                TextButton(onClick = { local { saveResult() } }) { Text("保存") }
-                                TextButton(onClick = { model.discard(); prefs.edit().putBoolean("unfinished", false).apply(); refresh() }) { Text("丢弃") }
-                            } else {
-                                TextButton(enabled = model.state !in setOf(GestureRecording.State.RECORDING, GestureRecording.State.PAUSED),
-                                    onClick = { local { start() } }) { Text("开始") }
-                                TextButton(enabled = model.state == GestureRecording.State.RECORDING,
-                                    onClick = { local { transition(model.pause()) } }) { Text("暂停") }
-                                TextButton(enabled = model.state == GestureRecording.State.PAUSED,
-                                    onClick = { local { transition(model.resume()) } }) { Text("继续") }
-                                TextButton(enabled = model.state in setOf(GestureRecording.State.RECORDING, GestureRecording.State.PAUSED),
-                                    onClick = { local { stop(save = false) } }) { Text("停止") }
+                        }) {
+                            IconButton(
+                                modifier = Modifier.size(44.dp),
+                                onClick = {
+                                    if (model.pendingSave) expanded = !expanded
+                                    else local {
+                                        when (model.state) {
+                                            GestureRecording.State.RECORDING -> transition(model.pause())
+                                            GestureRecording.State.PAUSED -> transition(model.resume())
+                                            else -> start()
+                                        }
+                                    }
+                                },
+                            ) {
+                                Icon(when {
+                                    model.pendingSave -> Icons.Default.Stop
+                                    recording -> Icons.Default.Pause
+                                    else -> Icons.Default.PlayArrow
+                                }, primaryLabel, tint = if (recording) Color.Red else Color.White,
+                                    modifier = Modifier.size(22.dp))
                             }
-                            TextButton(onClick = { exitPanel = !exitPanel }) { Text("×") }
-                            if (exitPanel) TextButton(onClick = { close(lost = false) }) { Text("退出（丢弃未保存）") }
+                            // The badge is also the short-tap expansion handle; the main icon acts directly.
+                            Box(Modifier.align(Alignment.TopEnd).size(18.dp)
+                                .background(Color(0xFF555555), RoundedCornerShape(9.dp))
+                                .clickable { activity(); expanded = !expanded }
+                                .semantics { contentDescription = countLabel }, contentAlignment = Alignment.Center) {
+                                Text(model.stepCount.toString(), color = Color.White, fontSize = 9.sp, maxLines = 1)
+                            }
+                        }
+                        if (expanded) {
+                            Row {
+                                if (model.pendingSave) {
+                                    IconButton(onClick = { local { saveResult() } }) {
+                                        Icon(Icons.Default.Save, stringResource(R.string.recorder_save), tint = Color.White)
+                                    }
+                                    IconButton(onClick = {
+                                        activity()
+                                        model.discard()
+                                        prefs.edit().putBoolean("unfinished", false).apply()
+                                        refresh()
+                                    }) {
+                                        Icon(Icons.Default.Delete, stringResource(R.string.recorder_discard), tint = Color.White)
+                                    }
+                                } else {
+                                    IconButton(enabled = recording || paused, onClick = { local { stop(save = false) } }) {
+                                        Icon(Icons.Default.Stop, stringResource(R.string.recorder_stop))
+                                    }
+                                }
+                                IconButton(onClick = { activity(); exitPanel = !exitPanel }) {
+                                    Icon(Icons.Default.Close, stringResource(R.string.recorder_exit), tint = Color.White)
+                                }
+                            }
+                            if (exitPanel) {
+                                Row(Modifier.width(144.dp).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(stringResource(R.string.recorder_exit_confirm), color = Color.White,
+                                        modifier = Modifier.weight(1f), fontSize = 12.sp)
+                                    IconButton(onClick = { close(lost = false) }) {
+                                        Icon(Icons.Default.ExitToApp, stringResource(R.string.recorder_exit), tint = Color.White)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -382,7 +461,9 @@ class GestureRecorder(private val service: HermesAccessibilityService) {
         wm.addView(view, layout)
         controls = view
         controlParams = layout
-        view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> clampControls() }
+        view.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+            if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) clampControls()
+        }
     }
 
     private fun local(block: suspend () -> JsonObject) {
@@ -396,19 +477,29 @@ class GestureRecorder(private val service: HermesAccessibilityService) {
         }
     }
 
-    private fun moveControls(dx: Float, dy: Float, dragging: Boolean) {
-        activity()
-        val layout = controlParams ?: return
-        layout.x += dx.roundToInt(); layout.y += dy.roundToInt()
-        layout.alpha = if (dragging) 0.4f else 0.9f
-        clampControls()
+    private fun prepareControlsDrag() {
+        val view = controls ?: return
+        val bounds = screenBounds()
+        val (top, bottom) = controlVerticalInsets(view)
+        // Cache geometry once per gesture, keeping metrics/inset allocations out of pointer frames.
+        dragRight = (bounds.width() - view.width).coerceAtLeast(0)
+        dragTop = top
+        dragBottom = (bounds.height() - view.height - bottom).coerceAtLeast(top)
+        controlsDragging = true
     }
 
-    private fun clampControls() {
+    private fun moveControls(previousX: Float, previousY: Float, x: Float, y: Float,
+        activePointerId: Long, pointerId: Long) {
         val view = controls ?: return
         val layout = controlParams ?: return
-        val bounds = screenBounds()
-        val (topInset, bottomInset) = if (android.os.Build.VERSION.SDK_INT >= 30) {
+        view.translationX += recorderDragDelta(previousX, x, layout.x, view.translationX,
+            0, dragRight, activePointerId, pointerId)
+        view.translationY += recorderDragDelta(previousY, y, layout.y, view.translationY,
+            dragTop, dragBottom, activePointerId, pointerId)
+    }
+
+    private fun controlVerticalInsets(view: View): Pair<Int, Int> =
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
             val insets = wm.currentWindowMetrics.windowInsets.getInsetsIgnoringVisibility(
                 android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout(),
             )
@@ -417,8 +508,17 @@ class GestureRecorder(private val service: HermesAccessibilityService) {
             @Suppress("DEPRECATION")
             (view.rootWindowInsets?.systemWindowInsetTop ?: 0) to (view.rootWindowInsets?.systemWindowInsetBottom ?: 0)
         }
-        layout.x = layout.x.coerceIn(0, (bounds.width() - view.width).coerceAtLeast(0))
+
+    private fun clampControls(snap: Boolean = false) {
+        if (controlsDragging) return
+        val view = controls ?: return
+        val layout = controlParams ?: return
+        val bounds = screenBounds()
+        val (topInset, bottomInset) = controlVerticalInsets(view)
+        val right = (bounds.width() - view.width).coerceAtLeast(0)
+        layout.x = layout.x.coerceIn(0, right)
         layout.y = layout.y.coerceIn(topInset, (bounds.height() - view.height - bottomInset).coerceAtLeast(topInset))
+        if (snap) layout.x = recorderSnapX(layout.x, right, bounds.width())
         runCatching { wm.updateViewLayout(view, layout) }.onFailure {
             Log.w(TAG, "recorder control layout failed", it)
             close(lost = true)
@@ -426,13 +526,15 @@ class GestureRecorder(private val service: HermesAccessibilityService) {
     }
 
     private fun snapControls() {
+        controlsDragging = false
         val view = controls ?: return
         val layout = controlParams ?: return
-        val right = (screenBounds().width() - view.width).coerceAtLeast(0)
-        layout.x = if (layout.x < right / 2) 0 else right
-        layout.alpha = 0.9f
-        clampControls()
-        // CI-UNVERIFIED: verify edge snapping, safe vertical bounds, and position after reopening/rotation.
+        layout.x += view.translationX.roundToInt()
+        layout.y += view.translationY.roundToInt()
+        // Commit once on release, then clear the visual translation. Alpha stays fixed throughout.
+        clampControls(snap = true)
+        view.translationX = 0f
+        view.translationY = 0f
         prefs.edit().putInt("x", layout.x).putInt("y", layout.y).apply()
     }
 

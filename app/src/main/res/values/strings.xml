@@ -4774,4 +4774,15 @@
     <string name="scripts_tags_empty">No tags yet</string>
     <string name="scripts_filter_games">Game</string>
     <string name="scripts_filter_scenes">Scene</string>
+
+    <!-- Gesture recorder controls -->
+    <string name="recorder_start">Start</string>
+    <string name="recorder_pause">Pause</string>
+    <string name="recorder_resume">Resume</string>
+    <string name="recorder_stop">Stop</string>
+    <string name="recorder_save">Save</string>
+    <string name="recorder_discard">Discard</string>
+    <string name="recorder_exit">Exit</string>
+    <string name="recorder_exit_confirm">Exit and discard unsaved recording?</string>
+    <string name="recorder_expand">%1$d steps; expand or collapse controls</string>
 </resources>

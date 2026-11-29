@@ -288,7 +288,12 @@ class ScriptRunner {
                         val condition = step.untilCondition ?: step.until?.let { ScriptStep.LoopUntil(it) }
                         if (condition != null) {
                             val hit = withTimeoutOrNull(maxTotalMs - (access.monotonicMs() - started)) {
-                                access.probe(substitute(condition.page, variables), 1_000, condition.spec)
+                                when (condition) {
+                                    is ScriptStep.LoopUntil ->
+                                        access.probe(substitute(condition.page, variables), 1_000, condition.spec)
+                                    is ScriptStep.VarUntil ->
+                                        variables[substitute(condition.name, variables)] == substitute(condition.equals, variables)
+                                }
                             } ?: return StepOutcome(true, "loop_stop:max_total_ms")
                             if (hit) return StepOutcome(true, "loop_stop:until")
                         }
