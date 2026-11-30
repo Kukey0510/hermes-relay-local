@@ -289,7 +289,8 @@ class GatewayChatClient(
         // the WS upgrade. A failed connect leaves Android on its Gateway owner and a
         // 5s cooldown, so give the first remote handshake room.
         .connectTimeout(20, TimeUnit.SECONDS)
-        .pingInterval(30, TimeUnit.SECONDS)
+        // 2026-11-30: 30s→20s 提高移动网络保活频率（服务端 heartbeat 已同步放宽到 75）。
+        .pingInterval(20, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.MILLISECONDS)
         .build()
 

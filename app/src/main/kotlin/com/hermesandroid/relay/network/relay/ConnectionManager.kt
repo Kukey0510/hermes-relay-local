@@ -184,7 +184,9 @@ class ConnectionManager(
             // connect feeds the onFailure → markUnreachable → route-flap loop.
             // Give the remote first-handshake room to complete.
             .connectTimeout(20, TimeUnit.SECONDS)
-            .pingInterval(30, TimeUnit.SECONDS)
+            // 2026-11-30: 30s→20s。提高 NAT/移动网络保活频率，配合服务端
+            // heartbeat 30→75（aiohttp 按 /2 判死，原值等于 15s 就断）。
+            .pingInterval(20, TimeUnit.SECONDS)
             .readTimeout(0, TimeUnit.MILLISECONDS)
         // Swap in the current pin snapshot on every connect. We DON'T hold a
         // long-lived OkHttpClient with a stale pinner — otherwise a re-pair
