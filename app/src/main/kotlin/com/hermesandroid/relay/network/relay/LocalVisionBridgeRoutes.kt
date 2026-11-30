@@ -13,6 +13,7 @@ import com.axiomlabs.hermesrelay.localvision.localVisionPageFiles
 import com.hermesandroid.relay.accessibility.ScreenCapture
 import java.io.File
 import kotlinx.coroutines.delay
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -45,6 +46,7 @@ object LocalVisionBridgeRoutes {
 
     private val runnerCache = mutableMapOf<RunnerKey, RunnerCache>()
     private val specStore = LocalVisionSpecStore()
+    private val onlyPageKey = Regex("[A-Za-z0-9_-]{0,64}")
 
     @Synchronized
     private fun runnerFor(context: Context, game: String?): LocalVisionRunner {
@@ -60,10 +62,10 @@ object LocalVisionBridgeRoutes {
         return runner
     }
 
-    private fun detect(context: Context, image: RgbImage, game: String?): LocalVisionResult {
+    private fun detect(context: Context, image: RgbImage, game: String?, only: Set<String>): LocalVisionResult {
         val runner = runnerFor(context, game)
         // PageDetector owns a mutable template cache shared by requests.
-        return synchronized(runner) { runner.detect(image) }
+        return synchronized(runner) { runner.detect(image, only) }
     }
 
     suspend fun handle(
@@ -75,6 +77,18 @@ object LocalVisionBridgeRoutes {
         if (gameValue != null && (gameValue !is JsonPrimitive || !gameValue.isString ||
                 !isValidLocalVisionGame(gameValue.content))) return error(400, "invalid_game")
         val game = (gameValue as? JsonPrimitive)?.content
+        val onlyValue = body["only"]
+        val only = if (onlyValue == null) {
+            emptySet()
+        } else {
+            if (onlyValue !is JsonArray || onlyValue.size > 32) return error(400, "invalid_only")
+            onlyValue.map { item ->
+                if (item !is JsonPrimitive || !item.isString || !onlyPageKey.matches(item.content)) {
+                    return error(400, "invalid_only")
+                }
+                item.content
+            }.toSet()
+        }
         if (screenCapture == null) return error(503, "capture_not_wired")
 
         val delayMs = ((body["delay_ms"] as? JsonPrimitive)?.intOrNull ?: 0).coerceIn(0, 5_000)
@@ -96,7 +110,7 @@ object LocalVisionBridgeRoutes {
         }
         val capturedAt = SystemClock.elapsedRealtime()
         val detection = appContext?.let { ctx ->
-            detect(ctx, image, game)
+            detect(ctx, image, game, only)
         }
         val matchedAt = SystemClock.elapsedRealtime()
         val page = detection?.page ?: "other"

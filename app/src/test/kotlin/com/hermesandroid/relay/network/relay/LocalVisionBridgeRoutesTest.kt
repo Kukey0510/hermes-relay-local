@@ -10,6 +10,8 @@ import io.mockk.mockk
 import java.io.ByteArrayInputStream
 import java.io.File
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -134,6 +136,37 @@ class LocalVisionBridgeRoutesTest {
         }
     }
 
+    @Test fun invalidOnlyIsRejectedBeforeCapture() = runTest {
+        val invalidValues = listOf(
+            JsonPrimitive("home"),
+            JsonNull,
+            JsonArray(listOf(JsonPrimitive(42))),
+            JsonArray(listOf(JsonPrimitive("a".repeat(65)))),
+            JsonArray(List(33) { JsonPrimitive("home") }),
+            JsonArray(listOf(JsonPrimitive("order/home"))),
+        )
+        for (only in invalidValues) {
+            val result = LocalVisionBridgeRoutes.handle(null, null, buildJsonObject { put("only", only) })
+            assertEquals(only.toString(), 400, result.status)
+            assertEquals(JsonPrimitive("invalid_only"), result.payload["error"])
+        }
+    }
+
+    @Test fun onlyAppliesToTheCurrentRequest() = runTest {
+        write("pages/jc.json", pages("A", "B"))
+        val filtered = LocalVisionBridgeRoutes.handle(
+            capture, context, JsonObject(request("jc") + ("only" to JsonArray(listOf(JsonPrimitive("B"))))),
+        )
+        assertEquals(200, filtered.status)
+        assertEquals(JsonPrimitive("B"), filtered.payload["page"])
+        val unrestricted = LocalVisionBridgeRoutes.handle(
+            capture, context, JsonObject(request("jc") + ("only" to JsonArray(emptyList()))),
+        )
+        assertEquals(200, unrestricted.status)
+        assertEquals(JsonPrimitive("A"), unrestricted.payload["page"])
+        assertDetection("jc", "A", "pages_jc")
+    }
+
     private suspend fun assertDetection(game: String?, page: String, spec: String, source: String = "hot") {
         val result = LocalVisionBridgeRoutes.handle(capture, context, request(game))
         assertEquals(200, result.status)
@@ -154,6 +187,10 @@ class LocalVisionBridgeRoutesTest {
         assertTrue(it.setLastModified(++revision))
     }
 
-    private fun pages(id: String): String =
-        """{"pages":{"$id":{"checks":[{"type":"color","area":[0,0,1,1],"expect":[255,0,0],"tol":0}]}}}"""
+    private fun pages(vararg ids: String): String = ids.joinToString(
+        prefix = """{"pages":{""",
+        postfix = "}}",
+    ) { id ->
+        """"$id":{"checks":[{"type":"color","area":[0,0,1,1],"expect":[255,0,0],"tol":0}]}"""
+    }
 }

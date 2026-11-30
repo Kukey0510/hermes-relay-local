@@ -24,9 +24,10 @@ class PageDetector(
     private val loader: TemplateLoader,
     private val templateCache: MutableMap<String, GrayImage> = mutableMapOf(),
 ) {
-    fun detect(img: RgbImage): String = try {
+    fun detect(img: RgbImage, only: Set<String> = emptySet()): String = try {
         val gray by lazy { Grayscale.fromRgb(img) }
-        spec.pages.entries.firstOrNull { (_, page) ->
+        spec.pages.entries.firstOrNull { (key, page) ->
+            if (only.isNotEmpty() && key !in only) return@firstOrNull false
             val need = page.need.takeIf { it in 1..page.checks.size } ?: page.checks.size
             var hits = 0
             for ((index, check) in page.checks.withIndex()) {

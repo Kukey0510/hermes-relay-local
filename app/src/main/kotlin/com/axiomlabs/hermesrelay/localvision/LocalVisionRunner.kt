@@ -55,10 +55,10 @@ class LocalVisionRunner(
             )
         }.getOrNull()
 
-    fun detect(image: RgbImage): LocalVisionResult {
+    fun detect(image: RgbImage, only: Set<String> = emptySet()): LocalVisionResult {
         val started = SystemClock.elapsedRealtimeNanos()
         val state = detectorState
-        val page = runCatching { state?.detector?.detect(image) ?: "other" }.getOrDefault("other")
+        val page = runCatching { state?.detector?.detect(image, only) ?: "other" }.getOrDefault("other")
         val elapsedMs = (SystemClock.elapsedRealtimeNanos() - started) / 1_000_000.0
         val source = when {
             state == null -> if (hotReloadDir != null) "assets_fallback" else "assets"

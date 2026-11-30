@@ -38,7 +38,7 @@ interface ScriptAccess {
     suspend fun back(): Boolean = false
     /** 立刻判一次当前页（不等待、不点屏）；判不出返回 null。脚本用 op "page" 调它。 */
     suspend fun currentPage(): String? = null
-    suspend fun currentPage(game: String? = null): String? = currentPage()
+    suspend fun currentPage(game: String? = null, only: List<String> = emptyList()): String? = currentPage()
     /** Timing of the last page/probe operation; null keeps legacy access implementations unchanged. */
     val pageTimings: PageTimings? get() = null
     suspend fun frameSample(): IntArray? = null
@@ -320,7 +320,7 @@ class ScriptRunner {
                 else { val wait = step.waitMs.coerceIn(0, 90_000); access.waitMs(wait); StepOutcome(true, "launch_wait_ms=$wait") }
             }
             is ScriptStep.Page -> {
-                val current = access.currentPage(step.game) ?: "other"
+                val current = access.currentPage(step.game, step.only) ?: "other"
                 variables[step.asName] = current
                 StepOutcome(true, "page=$current as=${step.asName}" + access.pageTimings?.messageSuffix().orEmpty())
             }

@@ -92,7 +92,7 @@ sealed interface ScriptStep {
     /** 立刻判一次当前页（不等待），结果写进变量。纯读，不点屏。 */
     data class Page(val asName: String = "page", override val id: String? = null,
         override val timeoutMs: Long? = null, override val retries: Int = 0,
-        val game: String? = null) : ScriptStep
+        val game: String? = null, val only: List<String> = emptyList()) : ScriptStep
     /** 按变量分支：equals / not_equals 二选一（都没给就是 equals 空串，恒不命中）。 */
     data class IfVar(val name: String, val equals: String? = null, val notEquals: String? = null,
         val thenSteps: List<ScriptStep> = emptyList(), val elseSteps: List<ScriptStep> = emptyList(),
@@ -268,7 +268,16 @@ object ScriptStepSerializer : KSerializer<ScriptStep> {
             "force_stop" -> ScriptStep.ForceStop(required("package"), text("wait_ms")?.toLong() ?: 1_500, id, timeout, retries)
             "launch" -> ScriptStep.Launch(text("package"), text("wait_ms")?.toLong() ?: 0, id, timeout, retries)
             "wait_foreground" -> ScriptStep.WaitForeground(text("package"), text("orientation"), timeout ?: 60_000, id, retries)
-            "page" -> ScriptStep.Page(text("as") ?: "page", id, timeout, retries, game())
+            "page" -> {
+                fun invalid(): Nothing = error("'only' must be an array of strings")
+                val only = json["only"]?.let { value ->
+                    (value as? JsonArray ?: invalid()).map { item ->
+                        if (item !is JsonPrimitive || !item.isString) invalid()
+                        item.content
+                    }
+                } ?: emptyList()
+                ScriptStep.Page(text("as") ?: "page", id, timeout, retries, game(), only)
+            }
             "if_var" -> ScriptStep.IfVar(required("name"), text("equals"), text("not_equals"),
                 steps("then"), steps("else"), id, timeout, retries)
             "include" -> ScriptStep.Include(required("script"), id, timeout, retries)
@@ -411,7 +420,8 @@ object ScriptStepSerializer : KSerializer<ScriptStep> {
             is ScriptStep.WaitForeground -> { put("op", "wait_foreground")
                 value.packageName?.let { put("package", it) }; value.orientation?.let { put("orientation", it) } }
             is ScriptStep.Page -> { put("op", "page"); put("as", value.asName)
-                value.game?.let { put("game", it) } }
+                value.game?.let { put("game", it) }
+                if (value.only.isNotEmpty()) fields["only"] = JsonArray(value.only.map(::JsonPrimitive)) }
             is ScriptStep.IfVar -> { put("op", "if_var"); put("name", value.name)
                 value.equals?.let { put("equals", it) }
                 value.notEquals?.let { put("not_equals", it) }

@@ -8,6 +8,7 @@ import io.mockk.mockkObject
 import io.mockk.unmockkObject
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -103,6 +104,42 @@ class ScriptVisionGameTest {
                 Json.decodeFromString<ScriptStep>(operation.dropLast(1) + ""","game":42}""")
             }.isFailure)
         }
+    }
+
+    @Test fun pageOnlySurvivesSerializationInOrderAndEmptyListsAreOmitted() {
+        val restricted = ScriptStep.Page(only = listOf("B", "A"))
+        val restrictedJson = Json.encodeToString(ScriptStepSerializer, restricted)
+        assertEquals(
+            JsonArray(listOf(JsonPrimitive("B"), JsonPrimitive("A"))),
+            (Json.parseToJsonElement(restrictedJson) as JsonObject)["only"],
+        )
+        assertEquals(restricted, Json.decodeFromString<ScriptStep>(restrictedJson))
+
+        val unrestricted = ScriptStep.Page()
+        val unrestrictedJson = Json.encodeToString(ScriptStepSerializer, unrestricted)
+        assertEquals("""{"op":"page","as":"page"}""", unrestrictedJson)
+        assertEquals(unrestricted, Json.decodeFromString<ScriptStep>(unrestrictedJson))
+        assertEquals(unrestricted, Json.decodeFromString<ScriptStep>("""{"op":"page","only":[]}"""))
+    }
+
+    @Test fun pageOnlyRejectsValuesOtherThanStringArrays() {
+        for (only in listOf("null", "{}", "\"home\"", "[42]", "[null]")) {
+            assertTrue(runCatching {
+                Json.decodeFromString<ScriptStep>("""{"op":"page","only":$only}""")
+            }.isFailure)
+        }
+    }
+
+    @Test fun onlyIsForwardedThroughAndroidAccessForRestrictedPageSteps() = runTest {
+        val script = RuntimeScript("only", listOf("unrelated.pkg"), listOf(
+            ScriptStep.Page(game = "jc", only = listOf("B", "A")),
+            ScriptStep.Page(game = "jc"),
+        ))
+        assertTrue(ScriptRunner().run(script, access).success)
+        assertEquals(2, requests.size)
+        assertEquals(JsonPrimitive("jc"), requests[0]["game"])
+        assertEquals(JsonArray(listOf(JsonPrimitive("B"), JsonPrimitive("A"))), requests[0]["only"])
+        assertFalse("only" in requests[1])
     }
 
     @Test fun legacyAccessImplementationsStillHandleDefaultGameCalls() = runTest {

@@ -28,6 +28,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
@@ -483,13 +484,16 @@ object ScriptRuntime {
 
         override suspend fun currentPage(): String? = currentPage(null)
 
-        override suspend fun currentPage(game: String?): String? {
+        override suspend fun currentPage(game: String?, only: List<String>): String? {
             pageTimings = PageTimings()
             return runCatching {
                 val result = LocalVisionBridgeRoutes.handle(capture, context, buildJsonObject {
                     put("with_frame", false)
                     put("save_unknown", false)
                     game?.let { put("game", it) }
+                    if (only.isNotEmpty()) put("only", buildJsonArray {
+                        only.forEach { add(JsonPrimitive(it)) }
+                    })
                 })
                 pageTimings = PageTimings.fromPayload(result.payload)
                 (result.payload["page"] as? JsonPrimitive)?.content
