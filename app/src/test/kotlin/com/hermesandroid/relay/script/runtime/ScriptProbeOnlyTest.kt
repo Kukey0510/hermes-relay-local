@@ -31,12 +31,38 @@ class ScriptProbeOnlyTest {
             """"only":[1]""",
             """"only":[true]""",
             """"only":{"a":1}""",
+            """"only":["bad.page"]""",
+            """"only":["a b"]""",
+            """"only":["a/b"]""",
+            """"only":["${"a".repeat(65)}"]""",
+            """"only":[${(1..33).joinToString(",") { "\"jc_home\"" }}]""",
         )) {
             val error = runCatching {
                 Json.decodeFromString<ScriptStep>("""{"op":"probe","expect":"home",$field}""")
             }.exceptionOrNull()
             assertTrue("expected failure for $field", error != null)
         }
+    }
+
+    @Test fun onlyBoundariesAreAccepted() {
+        val maxEntries = (1..32).joinToString(",") { "\"jc_home\"" }
+        assertTrue(runCatching {
+            Json.decodeFromString<ScriptStep>("""{"op":"probe","expect":"home","only":[$maxEntries]}""")
+        }.isSuccess)
+        assertTrue(runCatching {
+            Json.decodeFromString<ScriptStep>("""{"op":"probe","expect":"home","only":["${"a".repeat(64)}"]}""")
+        }.isSuccess)
+        // 空字符串与路由的 {0,64} 一致，算合法
+        assertTrue(runCatching {
+            Json.decodeFromString<ScriptStep>("""{"op":"probe","expect":"home","only":[""]}""")
+        }.isSuccess)
+    }
+
+    @Test fun pageOnlySharesTheSameValidation() {
+        val error = runCatching {
+            Json.decodeFromString<ScriptStep>("""{"op":"page","as":"cur","only":["bad.page"]}""")
+        }.exceptionOrNull()
+        assertTrue("page.only must reject invalid entries too", error != null)
     }
 
     @Test fun runnerForwardsOnlyToAccess() = runTest {

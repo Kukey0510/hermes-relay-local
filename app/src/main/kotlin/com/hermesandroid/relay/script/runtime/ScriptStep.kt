@@ -167,6 +167,9 @@ sealed interface ScriptStep {
 }
 
 object ScriptStepSerializer : KSerializer<ScriptStep> {
+    // 与 LocalVisionBridgeRoutes 的 onlyPageKey 完全一致（含 {0,64}，空串也算合法）。
+    private val ONLY_ENTRY_KEY = Regex("[A-Za-z0-9_-]{0,64}")
+
     override val descriptor: SerialDescriptor = JsonObject.serializer().descriptor
 
     override fun deserialize(decoder: Decoder): ScriptStep {
@@ -177,6 +180,22 @@ object ScriptStepSerializer : KSerializer<ScriptStep> {
         fun game(): String? = json["game"]?.takeUnless { it == kotlinx.serialization.json.JsonNull }?.let {
             require(it is JsonPrimitive && it.isString) { "game must be a string" }
             it.content
+        }
+        // page.only / probe.only 共用：与 LocalVisionBridgeRoutes 的校验保持一致，
+        // 否则非法值能过解析、到路由才 400，而 runtime 只看 payload.page（400 时是 other），
+        // expect="other" 会被当成命中。所以脚本侧先拒掉。
+        fun onlyEntries(): List<String> {
+            // 没这个键才是「不写」；"only":null 跟原来一样算非法
+            if (!json.containsKey("only")) return emptyList()
+            val value = json["only"] as? JsonArray ?: error("'only' must be an array of strings")
+            require(value.size <= 32) { "'only' supports at most 32 entries" }
+            return value.map { item ->
+                require(item is JsonPrimitive && item.isString) { "'only' must be an array of strings" }
+                require(ONLY_ENTRY_KEY.matches(item.content)) {
+                    "'only' entries must match [A-Za-z0-9_-] and be at most 64 chars"
+                }
+                item.content
+            }
         }
         val id = text("id")
         val timeout = (json["timeout_ms"] as? JsonPrimitive)?.longOrNull
@@ -225,16 +244,7 @@ object ScriptStepSerializer : KSerializer<ScriptStep> {
             }
             "tapText" -> ScriptStep.TapText(required("text"), id, timeout, retries)
             "wait" -> ScriptStep.Wait(required("ms").toLong(), id, timeout, retries)
-            "probe" -> {
-                fun invalid(): Nothing = error("'only' must be an array of strings")
-                val only = json["only"]?.let { value ->
-                    (value as? JsonArray ?: invalid()).map { item ->
-                        if (item !is JsonPrimitive || !item.isString) invalid()
-                        item.content
-                    }
-                } ?: emptyList()
-                ScriptStep.Probe(required("expect"), timeout, id, retries, game(), only)
-            }
+            "probe" -> ScriptStep.Probe(required("expect"), timeout, id, retries, game(), onlyEntries())
             "read" -> ScriptStep.Read(required("field"), id, timeout, retries, text("as") ?: required("field"),
                 (json["optional"] as? JsonPrimitive)?.booleanOrNull ?: false)
             "swipe" -> ScriptStep.Swipe(required("from_x").toInt(), required("from_y").toInt(),
@@ -279,16 +289,7 @@ object ScriptStepSerializer : KSerializer<ScriptStep> {
             "force_stop" -> ScriptStep.ForceStop(required("package"), text("wait_ms")?.toLong() ?: 1_500, id, timeout, retries)
             "launch" -> ScriptStep.Launch(text("package"), text("wait_ms")?.toLong() ?: 0, id, timeout, retries)
             "wait_foreground" -> ScriptStep.WaitForeground(text("package"), text("orientation"), timeout ?: 60_000, id, retries)
-            "page" -> {
-                fun invalid(): Nothing = error("'only' must be an array of strings")
-                val only = json["only"]?.let { value ->
-                    (value as? JsonArray ?: invalid()).map { item ->
-                        if (item !is JsonPrimitive || !item.isString) invalid()
-                        item.content
-                    }
-                } ?: emptyList()
-                ScriptStep.Page(text("as") ?: "page", id, timeout, retries, game(), only)
-            }
+            "page" -> ScriptStep.Page(text("as") ?: "page", id, timeout, retries, game(), onlyEntries())
             "if_var" -> ScriptStep.IfVar(required("name"), text("equals"), text("not_equals"),
                 steps("then"), steps("else"), id, timeout, retries)
             "include" -> ScriptStep.Include(required("script"), id, timeout, retries)

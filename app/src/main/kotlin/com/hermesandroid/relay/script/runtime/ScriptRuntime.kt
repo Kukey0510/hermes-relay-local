@@ -400,7 +400,9 @@ object ScriptRuntime {
                     })
                 })
                 pageTimings = (pageTimings ?: PageTimings()) + PageTimings.fromPayload(result.payload)
-                if ((result.payload["page"] as? JsonPrimitive)?.content == expect) return true
+                // 非 200 时 payload 里的 page 是占位的 "other"，不能当真实判页结果
+                if (result.status == 200 &&
+                    (result.payload["page"] as? JsonPrimitive)?.content == expect) return true
                 if (android.os.SystemClock.elapsedRealtime() >= deadline) return false
                 delay(100)
             } while (true)
