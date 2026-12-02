@@ -403,7 +403,7 @@ object ScriptStepSerializer : KSerializer<ScriptStep> {
             is ScriptStep.Wait -> { put("op", "wait"); put("ms", value.ms) }
             is ScriptStep.Probe -> { put("op", "probe"); put("expect", value.expect)
                 value.game?.let { put("game", it) }
-                if (value.only.isNotEmpty()) put("only", JsonArray(value.only.map(::JsonPrimitive))) }
+                if (value.only.isNotEmpty()) fields["only"] = JsonArray(value.only.map(::JsonPrimitive)) }
             is ScriptStep.Read -> { put("op", "read"); put("field", value.field)
                 if (value.asName != value.field) put("as", value.asName)
                 if (value.optional) put("optional", true) }
