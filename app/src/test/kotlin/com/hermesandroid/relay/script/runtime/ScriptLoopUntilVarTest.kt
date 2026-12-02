@@ -132,8 +132,8 @@ class ScriptLoopUntilVarTest {
         override suspend fun tap(x: Int, y: Int): Boolean { taps++; return true }
         override suspend fun tapText(text: String) = true
         override suspend fun read(field: String): String? = null
-        override suspend fun probe(expect: String, timeoutMs: Long): Boolean = probe(expect, timeoutMs, null)
-        override suspend fun probe(expect: String, timeoutMs: Long, game: String?): Boolean {
+        override suspend fun probe(expect: String, timeoutMs: Long): Boolean = probe(expect, timeoutMs, null, emptyList())
+        override suspend fun probe(expect: String, timeoutMs: Long, game: String?, only: List<String>): Boolean {
             probes += expect to game
             probeTimeouts += timeoutMs
             tapsAtProbe += taps

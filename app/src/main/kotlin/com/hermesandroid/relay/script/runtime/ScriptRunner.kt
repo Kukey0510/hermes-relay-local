@@ -29,7 +29,8 @@ interface ScriptAccess {
     fun monotonicMs(): Long = System.nanoTime() / 1_000_000
     suspend fun probe(expect: String, timeoutMs: Long): Boolean
     /** Compatibility overload: existing access implementations keep their default-spec behavior. */
-    suspend fun probe(expect: String, timeoutMs: Long, game: String? = null): Boolean = probe(expect, timeoutMs)
+    suspend fun probe(expect: String, timeoutMs: Long, game: String? = null,
+        only: List<String> = emptyList()): Boolean = probe(expect, timeoutMs)
     suspend fun read(field: String): String?
     suspend fun launchApp(pkg: String): Boolean = false
     suspend fun forceStop(pkg: String, waitMs: Long): Boolean = false
@@ -229,7 +230,7 @@ class ScriptRunner {
                 access.waitMs(clamped); StepOutcome(true, "wait_ms=$clamped")
             }
             is ScriptStep.Probe -> {
-                val hit = access.probe(step.expect, step.timeoutMs ?: 3_000, step.game)
+                val hit = access.probe(step.expect, step.timeoutMs ?: 3_000, step.game, step.only)
                 StepOutcome(hit, "probe=${step.expect}" + access.pageTimings?.messageSuffix().orEmpty())
             }
             is ScriptStep.Read -> access.read(step.field)?.let { value ->

@@ -53,7 +53,7 @@ sealed interface ScriptStep {
         override val timeoutMs: Long? = null, override val retries: Int = 0) : ScriptStep
     data class Probe(val expect: String, override val timeoutMs: Long? = null,
         override val id: String? = null, override val retries: Int = 0,
-        val game: String? = null) : ScriptStep
+        val game: String? = null, val only: List<String> = emptyList()) : ScriptStep
     data class Read(val field: String, override val id: String? = null,
         override val timeoutMs: Long? = null, override val retries: Int = 0,
         val asName: String = field, val optional: Boolean = false) : ScriptStep
@@ -225,7 +225,16 @@ object ScriptStepSerializer : KSerializer<ScriptStep> {
             }
             "tapText" -> ScriptStep.TapText(required("text"), id, timeout, retries)
             "wait" -> ScriptStep.Wait(required("ms").toLong(), id, timeout, retries)
-            "probe" -> ScriptStep.Probe(required("expect"), timeout, id, retries, game())
+            "probe" -> {
+                fun invalid(): Nothing = error("'only' must be an array of strings")
+                val only = json["only"]?.let { value ->
+                    (value as? JsonArray ?: invalid()).map { item ->
+                        if (item !is JsonPrimitive || !item.isString) invalid()
+                        item.content
+                    }
+                } ?: emptyList()
+                ScriptStep.Probe(required("expect"), timeout, id, retries, game(), only)
+            }
             "read" -> ScriptStep.Read(required("field"), id, timeout, retries, text("as") ?: required("field"),
                 (json["optional"] as? JsonPrimitive)?.booleanOrNull ?: false)
             "swipe" -> ScriptStep.Swipe(required("from_x").toInt(), required("from_y").toInt(),
@@ -393,7 +402,8 @@ object ScriptStepSerializer : KSerializer<ScriptStep> {
             is ScriptStep.TapText -> { put("op", "tapText"); put("text", value.text) }
             is ScriptStep.Wait -> { put("op", "wait"); put("ms", value.ms) }
             is ScriptStep.Probe -> { put("op", "probe"); put("expect", value.expect)
-                value.game?.let { put("game", it) } }
+                value.game?.let { put("game", it) }
+                if (value.only.isNotEmpty()) put("only", JsonArray(value.only.map(::JsonPrimitive))) }
             is ScriptStep.Read -> { put("op", "read"); put("field", value.field)
                 if (value.asName != value.field) put("as", value.asName)
                 if (value.optional) put("optional", true) }

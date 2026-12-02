@@ -381,12 +381,12 @@ object ScriptRuntime {
         override fun screenSize(): Pair<Int, Int> =
             context.resources.displayMetrics.let { it.widthPixels to it.heightPixels }
 
-        override suspend fun probe(expect: String, timeoutMs: Long): Boolean = probe(expect, timeoutMs, null)
+        override suspend fun probe(expect: String, timeoutMs: Long): Boolean = probe(expect, timeoutMs, null, emptyList())
 
         override var pageTimings: PageTimings? = null
             private set
 
-        override suspend fun probe(expect: String, timeoutMs: Long, game: String?): Boolean {
+        override suspend fun probe(expect: String, timeoutMs: Long, game: String?, only: List<String>): Boolean {
             pageTimings = PageTimings()
             val deadline = android.os.SystemClock.elapsedRealtime() + timeoutMs.coerceAtLeast(0)
             do {
@@ -395,6 +395,9 @@ object ScriptRuntime {
                     put("with_frame", false)
                     put("save_unknown", false)
                     game?.let { put("game", it) }
+                    if (only.isNotEmpty()) put("only", buildJsonArray {
+                        only.forEach { add(JsonPrimitive(it)) }
+                    })
                 })
                 pageTimings = (pageTimings ?: PageTimings()) + PageTimings.fromPayload(result.payload)
                 if ((result.payload["page"] as? JsonPrimitive)?.content == expect) return true
