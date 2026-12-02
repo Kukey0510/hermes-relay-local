@@ -569,6 +569,9 @@ object ScriptRuntime {
                 recognizer.close()
             }
             val selected = pickIndex(readings, mode, fallbackIndex, cards.size)
+            val detail = readings.joinToString(";") { card ->
+                card.joinToString("/") { value -> value?.toString() ?: "?" }
+            }
             val area = cards[selected].first()
             val (width, height) = screenSize()
             val maxX = (width - 1).coerceAtLeast(0).toLong()
@@ -577,8 +580,8 @@ object ScriptRuntime {
             val y = (area[1].toLong() + area[3] / 2 + tapDy).coerceIn(0L, maxY).toInt()
             currentCoroutineContext().ensureActive()
             if (ScriptRunControl.isCancelled() || !screenOn() || foregroundPackage() != foreground) return null
-            if (dry) return "hit:$selected:$x,$y"
-            return if (tap(x, y)) "hit:$selected:$x,$y" else null
+            if (dry) return "hit:$selected:$x,$y readings=$detail"
+            return if (tap(x, y)) "hit:$selected:$x,$y readings=$detail" else null
         }
 
         override suspend fun recognizePowers(minConfidence: Double): PowerRecognition? {
