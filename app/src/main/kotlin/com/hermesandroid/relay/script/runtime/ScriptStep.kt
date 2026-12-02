@@ -122,6 +122,7 @@ sealed interface ScriptStep {
         val fallbackIndex: Int = 0,
         val minConf: Double = 0.5,
         val dry: Boolean = false,
+        val scale: Int = 1,
         override val id: String? = null,
         override val timeoutMs: Long? = null,
         override val retries: Int = 0,
@@ -136,6 +137,7 @@ sealed interface ScriptStep {
             }) { "invalid_script: pick cards must contain nonempty groups of [x,y,w,h] regions" }
             require(mode in setOf("min", "max")) { "invalid_script: pick mode must be min or max" }
             require(minConf.isFinite() && minConf in 0.0..1.0) { "invalid_script: pick min_conf must be 0..1" }
+            require(scale in 1..6) { "invalid_script: pick scale must be 1..6" }
         }
     }
     data class TapWeakest(val fallbackIndex: Int = 0, val minConfidence: Double = 0.5,
@@ -320,7 +322,7 @@ object ScriptStepSerializer : KSerializer<ScriptStep> {
                 ScriptStep.Pick(regions, mode,
                     if ("tap_x" in json) integer(json["tap_x"], "tap_x") else null,
                     optionalInteger("tap_dy", 0), optionalInteger("fallback_index", 0), minConf, dry,
-                    id, timeout, retries)
+                    optionalInteger("scale", 1), id, timeout, retries)
             }
             "tapWeakest" -> ScriptStep.TapWeakest(text("fallback_index")?.toInt() ?: 0,
                 text("min_confidence")?.toDouble() ?: 0.5,
@@ -443,6 +445,7 @@ object ScriptStepSerializer : KSerializer<ScriptStep> {
                 value.tapX?.let { put("tap_x", it) }
                 put("tap_dy", value.tapDy); put("fallback_index", value.fallbackIndex)
                 put("min_conf", value.minConf); put("dry", value.dry)
+                if (value.scale != 1) put("scale", value.scale)
             }
             is ScriptStep.TapWeakest -> { put("op", "tapWeakest"); put("fallback_index", value.fallbackIndex)
                 put("min_confidence", value.minConfidence); put("dry", value.dry)

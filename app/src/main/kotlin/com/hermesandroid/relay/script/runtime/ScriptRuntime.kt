@@ -520,7 +520,7 @@ object ScriptRuntime {
         }
 
         override suspend fun pick(cards: List<List<List<Int>>>, mode: String, tapX: Int?, tapDy: Int,
-            fallbackIndex: Int, minConf: Double, dry: Boolean): String? {
+            fallbackIndex: Int, minConf: Double, dry: Boolean, scale: Int): String? {
             val foreground = foregroundPackage()?.takeIf { it.isNotBlank() } ?: return null
             val frame = capture?.captureLocalFrame(fresh = true)?.getOrNull() ?: return null
             if (cards.isEmpty() || cards.any { card -> card.isEmpty() || card.any { area ->
@@ -532,9 +532,21 @@ object ScriptRuntime {
                 cards.map { card -> card.map { (x, y, w, h) ->
                     currentCoroutineContext().ensureActive()
                     if (ScriptRunControl.isCancelled()) return null
-                    val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                    val pixels = IntArray(w * h)
+                    for (row in 0 until h) {
+                        System.arraycopy(frame.rgb, (y + row) * frame.width + x, pixels, row * w, w)
+                    }
+                    for (i in pixels.indices) pixels[i] = pixels[i] or 0xFF000000.toInt()
+                    val crop = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                    val bitmap = try {
+                        crop.setPixels(pixels, 0, w, 0, 0, w, h)
+                        if (scale > 1) Bitmap.createScaledBitmap(crop, w * scale, h * scale, true) else crop
+                    } catch (error: Exception) {
+                        crop.recycle()
+                        throw error
+                    }
+                    if (bitmap !== crop) crop.recycle()
                     val text = try {
-                        bitmap.setPixels(frame.rgb, y * frame.width + x, frame.width, 0, 0, w, h)
                         suspendCancellableCoroutine<Text?> { continuation ->
                             recognizer.process(InputImage.fromBitmap(bitmap, 0)).addOnCompleteListener { task ->
                                 // ML Kit may finish after coroutine cancellation; retain pixels until then.

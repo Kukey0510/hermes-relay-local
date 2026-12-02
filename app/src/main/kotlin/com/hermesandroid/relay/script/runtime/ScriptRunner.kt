@@ -46,7 +46,7 @@ interface ScriptAccess {
     suspend fun recognizePowers(minConfidence: Double): PowerRecognition? = null
     /** Read each card's regions, select by sum, optionally tap, and return "hit:<index>:<x>,<y>". */
     suspend fun pick(cards: List<List<List<Int>>>, mode: String, tapX: Int?, tapDy: Int,
-        fallbackIndex: Int, minConf: Double, dry: Boolean): String? = null
+        fallbackIndex: Int, minConf: Double, dry: Boolean, scale: Int = 1): String? = null
     /** 冷启动到 home 页的全自动流程；返回 "ok:home_at_<ms>"、"ok:already_on_<page>" 或 "fail:<原因>"。 */
     suspend fun coldStartTo(pkg: String?, bootPage: String, homePage: String,
         tapX: Int?, tapY: Int?, bootWaitMs: Long, homeWaitMs: Long,
@@ -386,7 +386,7 @@ class ScriptRunner {
             }
             is ScriptStep.Pick -> {
                 val hit = access.pick(step.cards, step.mode, step.tapX, step.tapDy,
-                    step.fallbackIndex, step.minConf, step.dry)
+                    step.fallbackIndex, step.minConf, step.dry, step.scale)
                 StepOutcome(hit != null, hit ?: "pick_failed")
             }
             is ScriptStep.TapWeakest -> {
