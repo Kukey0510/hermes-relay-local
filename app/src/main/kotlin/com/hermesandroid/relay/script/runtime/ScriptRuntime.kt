@@ -205,7 +205,11 @@ object ScriptRuntime {
             synchronized(this) {
                 history[runId]?.let {
                     history[runId] = it.copy(
-                        state = if (errorCode == "cancelled") "cancelled" else "done",
+                        state = when {
+                            errorCode == "cancelled" -> "cancelled"
+                            errorCode.isNullOrEmpty() -> "done"
+                            else -> "failed"
+                        },
                         errorCode = errorCode, finishedAt = System.nanoTime(),
                     )
                 }
