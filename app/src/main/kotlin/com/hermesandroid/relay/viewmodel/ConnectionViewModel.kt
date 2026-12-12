@@ -386,7 +386,8 @@ internal fun isChatTransportReady(
     chatOwner: SessionTransport = SessionTransport.GATEWAY,
 ): Boolean =
     when (chatOwner) {
-        SessionTransport.GATEWAY -> gatewayAvailability == GatewayAvailability.Ready
+        SessionTransport.GATEWAY -> gatewayAvailability == GatewayAvailability.Ready ||
+            (apiClientPresent && apiReachable)
         SessionTransport.SSE -> apiClientPresent && apiReachable
     }
 
@@ -2983,7 +2984,9 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
     fun resolveSseStreamingEndpoint(): String = upstreamTransport.resolveSseStreamingEndpoint()
 
     fun resolveActiveStreamingEndpoint(preference: String): String =
-        when (activeConversationTransport.value) {
+        if (gatewayAvailability.value != GatewayAvailability.Ready &&
+            serverCapabilities.value.healthy && serverCapabilities.value.sessionsApi
+        ) "runs" else when (activeConversationTransport.value) {
             SessionTransport.GATEWAY -> "gateway"
             SessionTransport.SSE -> resolveStreamingEndpoint(preference)
                 .takeUnless { it == "gateway" }

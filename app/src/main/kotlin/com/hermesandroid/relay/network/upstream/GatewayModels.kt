@@ -94,19 +94,20 @@ enum class GatewayApprovalModeCapability {
  * is unit-testable without an AndroidViewModel. ConnectionViewModel
  * delegates here with its live state.
  *
- * Manual picks pass through untouched. "auto" follows the saved connection's
- * stable owner: Dashboard/Gateway for a standard connection, or the
- * capability-preferred SSE surface for a true API-only compatibility record.
- * Live reachability and sign-in state never change the owner of an open chat.
+ * A reachable REST sessions API selects runs when the Gateway is unavailable.
+ * Otherwise manual picks and the saved connection owner retain their behavior.
  */
 fun resolveStreamingEndpointPreference(
     preference: String,
     gateway: GatewayAvailability,
     capabilities: ServerCapabilities,
     gatewayOwned: Boolean = true,
-): String = when (preference) {
-    "sessions", "completions", "runs", "gateway" -> preference
-    else -> if (gatewayOwned) "gateway" else capabilities.preferredChatEndpoint()
+): String = when {
+    gateway != GatewayAvailability.Ready && capabilities.healthy && capabilities.sessionsApi -> "runs"
+    else -> when (preference) {
+        "sessions", "completions", "runs", "gateway" -> preference
+        else -> if (gatewayOwned) "gateway" else capabilities.preferredChatEndpoint()
+    }
 }
 
 /**

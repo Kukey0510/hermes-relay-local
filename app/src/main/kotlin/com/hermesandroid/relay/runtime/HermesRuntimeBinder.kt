@@ -342,11 +342,17 @@ internal class HermesRuntimeBinder(
                     delay(GATEWAY_ROUTE_SETTLE_MS)
                 }
                 val resolved = connection.resolveStreamingEndpoint(preference)
+                val wasRestRunsMode = chat.restRunsMode
+                chat.restRunsMode = connection.gatewayAvailability.value !=
+                    com.hermesandroid.relay.network.upstream.GatewayAvailability.Ready &&
+                    connection.serverCapabilities.value.healthy &&
+                    connection.serverCapabilities.value.sessionsApi
                 chat.streamingEndpoint = resolved
                 chat.sseFallbackEndpoint = connection.resolveSseStreamingEndpoint()
                 chat.updateGatewayClient(
                     if (resolved == "gateway") connection.activeGatewayChatClient() else null,
                 )
+                if (chat.restRunsMode && !wasRestRunsMode) chat.refreshSessions()
                 lastAcquiredDashboardUrl = dashboardUrl
             }
         }

@@ -52,8 +52,8 @@ class ChatReadinessTest {
     }
 
     @Test
-    fun `reachable API cannot make a Gateway-owned chat ready`() {
-        assertFalse(
+    fun `reachable API makes chat ready without websocket`() {
+        assertTrue(
             isChatTransportReady(
                 apiClientPresent = true,
                 apiReachable = true,

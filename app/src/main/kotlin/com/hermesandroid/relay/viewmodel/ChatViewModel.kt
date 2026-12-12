@@ -2280,6 +2280,9 @@ class ChatViewModel : ViewModel() {
      */
     private var resolvedStreamingEndpoint: String = "completions"
 
+    /** REST-only connection: bypass Dashboard ownership and HTTP loaders. */
+    var restRunsMode: Boolean = false
+
     var streamingEndpoint: String = "completions"
         set(value) {
             resolvedStreamingEndpoint = value
@@ -4040,7 +4043,7 @@ class ChatViewModel : ViewModel() {
         get() = conversationBinding.value.displayProfile
 
     private fun endpointForConversationOwner(candidate: String): String =
-        when (conversationBinding.value.transport) {
+        if (restRunsMode) "runs" else when (conversationBinding.value.transport) {
             SessionTransport.GATEWAY -> "gateway"
             SessionTransport.SSE -> if (candidate == "gateway") sseFallbackEndpoint else candidate
             null -> candidate
@@ -4246,7 +4249,7 @@ class ChatViewModel : ViewModel() {
         mode: SessionMessageLoadMode = SessionMessageLoadMode.LATEST,
         profileName: String? = currentSessionProfileName(),
     ): List<MessageItem> {
-        if (profileMessageLoader != null) {
+        if (!restRunsMode && profileMessageLoader != null) {
             return loadGatewaySessionHistory(
                 sessionId,
                 requireProfileScope = true,
@@ -5728,7 +5731,7 @@ class ChatViewModel : ViewModel() {
                     // whenever configured, even while the independent Gateway
                     // ticket/socket path is reconnecting or unavailable.
                     try {
-                        val scoped = profileSessionLister?.invoke(profileName)
+                        val scoped = if (restRunsMode) null else profileSessionLister?.invoke(profileName)
                         val result = scoped ?: apiClient?.listSessionsResult()
                         if (result == null && isCurrentRefresh()) {
                             retryUnavailable = true
@@ -6614,7 +6617,19 @@ class ChatViewModel : ViewModel() {
         if (runsEnabled) {
             dismissChatFailure()
             if (activeStream != null || streamRecovery != null || handler.isStreaming.value) {
-                enqueueMessage(text.trim())
+                val turn = activeRunsTurn
+                if (restRunsMode && turn?.runId != null &&
+                    busyAction == BusyMessageAction.CorrectNow &&
+                    (!supervisedModePolicy.enabled || supervisedModePolicy.capabilities.steerResponse) &&
+                    canCorrectBusyMessage(
+                        _steerableTurn.value, _pendingAttachments.value.isNotEmpty(),
+                        _pendingAsk.value != null, handler.turnStatus.value, text,
+                    )
+                ) {
+                    steerRunsTurn(turn, text.trim())
+                } else {
+                    enqueueMessage(text.trim())
+                }
             } else {
                 sendMessageInternal(apiClient, handler, text, runsEnabled = true)
             }
@@ -9093,6 +9108,7 @@ class ChatViewModel : ViewModel() {
         attachments: List<Attachment>,
         interfaceContextPrompt: String?,
     ): Boolean {
+        if (restRunsMode) return true
         val runsEnabled = runsChatEnabled()
         val sessionId = handler.currentSessionId.value
         return useRunsChatTransport(
@@ -11307,6 +11323,7 @@ class ChatViewModel : ViewModel() {
                     return@launch
                 }
                 turn.runId = runId
+                if (restRunsMode) _steerableTurn.value = true
                 handler.updateDeliveryStatus(prompt.clientMsgId, MessageDeliveryStatus.DELIVERED)
                 if (prompt.visibleSessionId == null) {
                     retryPrompt = prompt.copy(visibleSessionId = prompt.sessionId)
@@ -11335,6 +11352,7 @@ class ChatViewModel : ViewModel() {
                     activeRunsTurn = null
                     activeStream = null
                     activeQueueOwnerRunId = null
+                    if (restRunsMode) _steerableTurn.value = false
                 }
             }
             drainQueue()
@@ -11396,6 +11414,32 @@ class ChatViewModel : ViewModel() {
     }
 
     private fun JsonObject.runsString(key: String): String? = (get(key) as? JsonPrimitive)?.contentOrNull
+
+    private fun steerRunsTurn(turn: RunsTurn, text: String) {
+        val runId = turn.runId ?: return
+        val handler = chatHandler ?: return
+        val sessionId = handler.currentSessionId.value
+        val contextKey = activeProfileContextKey
+        viewModelScope.launch {
+            turn.client.steer(runId, text).fold(
+                onSuccess = {
+                    if (activeProfileContextKey != contextKey ||
+                        handler.currentSessionId.value != sessionId
+                    ) return@fold
+                    handler.addUserMessage(
+                        ChatMessage(
+                            id = "steer-${UUID.randomUUID()}",
+                            role = MessageRole.USER,
+                            content = text,
+                            timestamp = System.currentTimeMillis(),
+                            deliveryStatus = MessageDeliveryStatus.STEERED,
+                        ),
+                    )
+                },
+                onFailure = { _transientNotice.tryEmit("Could not steer the run. Try again.") },
+            )
+        }
+    }
 
     private fun requestRunsStop(turn: RunsTurn) {
         turn.stopRequested = true

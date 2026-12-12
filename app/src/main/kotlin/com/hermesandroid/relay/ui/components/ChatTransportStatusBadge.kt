@@ -80,6 +80,15 @@ fun resolveChatTransportStatus(
         }
     }
 
+    if (!gatewayReady && serverCapabilities.healthy && serverCapabilities.sessionsApi) {
+        return ChatTransportStatus(
+            tier = ChatTransportTier.Runs,
+            tone = ChatTransportTone.Active,
+            reason = "REST/runs connected",
+            detail = ChatTransportTier.Runs.detailText(),
+        )
+    }
+
     return when (preference) {
         "auto", "gateway" -> when {
             gatewayReady -> ChatTransportStatus(

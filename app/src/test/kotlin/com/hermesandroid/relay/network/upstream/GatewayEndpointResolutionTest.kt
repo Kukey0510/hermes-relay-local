@@ -3,118 +3,56 @@ package com.hermesandroid.relay.network.upstream
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/**
- * Resolution matrix for [resolveStreamingEndpointPreference] — the gateway
- * tier is a stable owner for standard "auto" conversations. API capability
- * ordering applies only to true API-only compatibility connections.
- */
 class GatewayEndpointResolutionTest {
-
-    private val fullCaps = ServerCapabilities(
-        sessionsApi = true,
-        sessionsChatStream = true,
-        runs = true,
-        portable = true,
-        healthy = true,
-    )
-
-    private val portableOnlyCaps = ServerCapabilities(
-        sessionsApi = false,
-        sessionsChatStream = false,
-        runs = false,
-        portable = true,
-        healthy = true,
+    private val caps = ServerCapabilities(
+        sessionsApi = true, sessionsChatStream = true, runs = true,
+        portable = true, healthy = true,
     )
 
     @Test
-    fun `auto prefers gateway when ready`() {
-        assertEquals(
-            "gateway",
-            resolveStreamingEndpointPreference("auto", GatewayAvailability.Ready, fullCaps),
-        )
-    }
-
-    @Test
-    fun `auto stays on gateway while cold-start availability is unresolved`() {
-        assertEquals(
-            "gateway",
-            resolveStreamingEndpointPreference("auto", GatewayAvailability.Unknown, fullCaps),
-        )
-    }
-
-    @Test
-    fun `standard auto remains gateway owned after auth expiry or outage`() {
-        listOf(
-            GatewayAvailability.SignInRequired,
-            GatewayAvailability.Unreachable,
-            GatewayAvailability.Unsupported,
-        ).forEach { availability ->
+    fun `ready websocket preserves every preference`() {
+        listOf("auto", "gateway", "sessions", "completions", "runs").forEach { pick ->
             assertEquals(
-                "expected Gateway affinity for $availability",
-                "gateway",
-                resolveStreamingEndpointPreference("auto", availability, fullCaps),
+                if (pick == "auto") "gateway" else pick,
+                resolveStreamingEndpointPreference(pick, GatewayAvailability.Ready, caps),
             )
         }
     }
 
     @Test
-    fun `API-only auto respects capability ordering`() {
+    fun `reachable sessions API uses runs without websocket for either owner`() {
+        GatewayAvailability.entries.filter { it != GatewayAvailability.Ready }.forEach { availability ->
+            listOf(true, false).forEach { gatewayOwned ->
+                listOf("auto", "gateway", "sessions", "completions", "runs").forEach { pick ->
+                    assertEquals(
+                        "runs",
+                        resolveStreamingEndpointPreference(pick, availability, caps, gatewayOwned),
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `REST sessions availability does not require runs advertisement`() {
         assertEquals(
-            "sessions",
-            resolveStreamingEndpointPreference(
-                "auto",
-                GatewayAvailability.SignInRequired,
-                fullCaps,
-                gatewayOwned = false,
-            ),
+            "runs",
+            resolveStreamingEndpointPreference("auto", GatewayAvailability.Unsupported, caps.copy(runs = false)),
+        )
+    }
+
+    @Test
+    fun `unreachable API retains existing route`() {
+        assertEquals(
+            "gateway",
+            resolveStreamingEndpointPreference("auto", GatewayAvailability.Unreachable, ServerCapabilities.DISCONNECTED),
         )
         assertEquals(
             "completions",
             resolveStreamingEndpointPreference(
-                "auto",
-                GatewayAvailability.SignInRequired,
-                portableOnlyCaps,
-                gatewayOwned = false,
+                "auto", GatewayAvailability.Unreachable,
+                caps.copy(sessionsApi = false, sessionsChatStream = false), gatewayOwned = false,
             ),
         )
-    }
-
-    @Test
-    fun `standard auto does not consult API health when gateway is unavailable`() {
-        assertEquals(
-            "gateway",
-            resolveStreamingEndpointPreference(
-                "auto",
-                GatewayAvailability.Unreachable,
-                ServerCapabilities.DISCONNECTED,
-                gatewayOwned = true,
-            ),
-        )
-    }
-
-    @Test
-    fun `manual API selection remains explicit compatibility mode`() {
-        assertEquals(
-            "sessions",
-            resolveStreamingEndpointPreference(
-                "sessions",
-                GatewayAvailability.SignInRequired,
-                fullCaps,
-            ),
-        )
-    }
-
-    @Test
-    fun `manual picks pass through regardless of gateway state`() {
-        listOf("gateway", "sessions", "completions", "runs").forEach { pick ->
-            assertEquals(
-                pick,
-                resolveStreamingEndpointPreference(pick, GatewayAvailability.Unreachable, fullCaps),
-            )
-            assertEquals(
-                pick,
-                resolveStreamingEndpointPreference(pick, GatewayAvailability.Ready, fullCaps),
-            )
-        }
     }
 }
