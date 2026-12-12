@@ -84,7 +84,7 @@ fun BridgeCoreScreen(
     onNavigateToNotificationCompanion: () -> Unit,
     onNavigateToMediaSettings: () -> Unit,
     onNavigateToRelaySessions: () -> Unit,
-    onNavigateToSettings: () -> Unit = {},
+    onNavigateToSettings: (() -> Unit)? = null,
     returnTitle: String? = null,
     returnSubtitle: String = "",
     returnLabel: String = "",
@@ -111,12 +111,14 @@ fun BridgeCoreScreen(
                         onClick = onNavigateToTerminal,
                         modifier = Modifier.padding(end = 4.dp),
                     )
-                    RelayChromeIconButton(
-                        icon = Icons.Filled.Tune,
-                        contentDescription = stringResource(R.string.bridge_core_settings),
-                        onClick = onNavigateToSettings,
-                        modifier = Modifier.padding(end = 4.dp),
-                    )
+                    if (onNavigateToSettings != null) {
+                        RelayChromeIconButton(
+                            icon = Icons.Filled.Tune,
+                            contentDescription = stringResource(R.string.bridge_core_settings),
+                            onClick = onNavigateToSettings,
+                            modifier = Modifier.padding(end = 4.dp),
+                        )
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = RelayRefresh.Background.copy(alpha = 0.96f),

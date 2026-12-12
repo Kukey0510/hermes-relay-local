@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,8 @@ import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -50,6 +53,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -195,6 +199,8 @@ import com.hermesandroid.relay.ui.screens.UsageLimitsScreen
 import com.hermesandroid.relay.ui.screens.PluginsScreen
 import com.hermesandroid.relay.ui.screens.PluginPageScreen
 import com.hermesandroid.relay.ui.screens.GitStateScreen
+import com.hermesandroid.relay.ui.screens.InfoScreen
+import com.hermesandroid.relay.ui.screens.ProjectsScreen
 import com.hermesandroid.relay.viewmodel.GitStateViewModel
 import com.hermesandroid.relay.viewmodel.GitStateUiState
 import com.hermesandroid.relay.ui.screens.TerminalScreen
@@ -228,7 +234,7 @@ import com.hermesandroid.relay.auth.AuthState
 import com.hermesandroid.relay.runtime.HermesRuntimeInitializationState
 import com.hermesandroid.relay.ui.state.rememberAppRuntimeState
 
-private enum class BottomTab(
+internal enum class BottomTab(
     val destination: String,
     val labelRes: Int,
     val icon: ImageVector,
@@ -236,26 +242,29 @@ private enum class BottomTab(
 ) {
     Chat(Screen.SessionList.route, R.string.tab_chat, Screen.Chat.icon, "tab.chat"),
     Scripts(Screen.Scripts.route, R.string.tab_scripts, Screen.Scripts.icon, "tab.scripts"),
+    Projects(Screen.Projects.route, R.string.tab_projects, Screen.Projects.icon, "tab.projects"),
+    Info(Screen.Info.route, R.string.tab_info, Screen.Info.icon, "tab.info"),
     Bridge(Screen.Bridge.route, R.string.tab_bridge, Screen.Bridge.icon, "tab.bridge"),
-    Settings(Screen.Settings.route, R.string.tab_settings, Screen.Settings.icon, "tab.settings"),
 }
 
-private fun bottomTabForRoute(route: String?): BottomTab? {
+internal fun bottomTabForRoute(route: String?): BottomTab? {
     val normalized = route?.substringBefore('?') ?: return null
     return when {
         normalized == "chat" || normalized == Screen.SessionList.route -> BottomTab.Chat
         normalized == Screen.Scripts.route || normalized.startsWith("scripts/") -> BottomTab.Scripts
+        normalized == Screen.Projects.route -> BottomTab.Projects
+        normalized == Screen.Info.route -> BottomTab.Info
         normalized == Screen.Bridge.route ||
             normalized == Screen.Manage.route ||
             normalized == Screen.Terminal.route ||
-            normalized.startsWith("bot_mode") -> BottomTab.Bridge
-        normalized == Screen.Settings.route ||
+            normalized.startsWith("bot_mode") ||
+            normalized == Screen.Settings.route ||
             normalized.startsWith("settings/") ||
             normalized == Screen.VoiceSettings.route ||
             normalized == Screen.PairedDevices.route ||
             normalized == Screen.Plugins.route ||
             normalized.startsWith("plugins/") ||
-            normalized == Screen.GitState.route -> BottomTab.Settings
+            normalized == Screen.GitState.route -> BottomTab.Bridge
         else -> null
     }
 }
@@ -1670,7 +1679,16 @@ internal fun AppScaffold() {
                                     selected = bottomTabForRoute(currentRoute) == tab,
                                     onClick = {
                                         if (bottomTabForRoute(currentRoute) == tab) {
-                                            navController.popBackStack(tab.destination, inclusive = false)
+                                            val returnedToRoot = navController.popBackStack(
+                                                tab.destination, inclusive = false,
+                                            )
+                                            if (!returnedToRoot && tab == BottomTab.Bridge &&
+                                                currentRoute != tab.destination
+                                            ) {
+                                                navController.navigate(tab.destination) {
+                                                    launchSingleTop = true
+                                                }
+                                            }
                                         } else {
                                             navController.navigate(tab.destination) {
                                                 popUpTo(navController.graph.findStartDestination().id) {
@@ -2389,6 +2407,18 @@ internal fun AppScaffold() {
                         onBack = { navController.popBackStack() },
                     )
                 }
+                composable(Screen.Projects.route) {
+                    ProjectsScreen()
+                }
+                composable(Screen.Info.route) {
+                    val infoConnectionId by connectionViewModel.activeConnectionId.collectAsState()
+                    val apiClient by connectionViewModel.apiClient.collectAsState()
+                    key(infoConnectionId, apiClient) {
+                        InfoScreen {
+                            connectionViewModel.panelApiClientForConnection(infoConnectionId)
+                        }
+                    }
+                }
                 composable(Screen.Bridge.route) {
                     Column(modifier = Modifier.fillMaxSize()) {
                         if (
@@ -2501,11 +2531,6 @@ internal fun AppScaffold() {
                                         restoreState = true
                                     }
                                 },
-                                onNavigateToSettings = {
-                                    navController.navigate(Screen.Settings.route) {
-                                        launchSingleTop = true
-                                    }
-                                },
                                 onNavigateToTerminal = {
                                     navController.navigate(Screen.Terminal.route) { launchSingleTop = true }
                                 },
@@ -2581,15 +2606,17 @@ internal fun AppScaffold() {
                                 onNavigateToRelaySessions = {
                                     navController.navigate(Screen.PairedDevices.route)
                                 },
-                                onNavigateToSettings = {
-                                    navController.navigate(Screen.Settings.route) {
-                                        launchSingleTop = true
-                                    }
-                                },
                             )
                         }
                     }
                         }
+                        ListItem(
+                            headlineContent = { Text(stringResource(R.string.settings_title)) },
+                            leadingContent = { Icon(Screen.Settings.icon, contentDescription = null) },
+                            modifier = Modifier.clickable {
+                                navController.navigate(Screen.Settings.route)
+                            }.testTag("bridge.settings"),
+                        )
                     }
                 }
                 composable(Screen.Settings.route) {

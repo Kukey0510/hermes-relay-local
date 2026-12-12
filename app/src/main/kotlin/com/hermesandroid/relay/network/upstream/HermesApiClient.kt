@@ -21,8 +21,10 @@ import com.hermesandroid.relay.network.upstream.models.SkillInfo
 import com.hermesandroid.relay.network.upstream.models.SkillListResponse
 import com.hermesandroid.relay.network.upstream.models.UsageInfo
 import com.hermesandroid.relay.util.TurnLatencyTracer
-import kotlinx.coroutines.Dispatchers
+import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.Serializable
@@ -35,6 +37,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.put
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -493,6 +497,46 @@ class HermesApiClient(
         .build()
 
     private val sseFactory = EventSources.createFactory(client)
+
+    // --- Panel reads ---
+
+    internal suspend fun getPanelQuota(): Result<PanelQuota> =
+        getPanel("/panel/quota") { json.decodeFromString<PanelQuota>(it) }
+
+    internal suspend fun getPanelIdeas(): Result<List<PanelIdea>> =
+        getPanel("/panel/ideas") { json.decodePanelList<PanelIdea>(it, "ideas") }
+
+    internal suspend fun getPanelTags(): Result<List<PanelTag>> =
+        getPanel("/panel/tags") { json.decodePanelList<PanelTag>(it, "tags") }
+
+    private suspend fun <T> getPanel(path: String, decode: (String) -> T): Result<T> =
+        suspendCancellableCoroutine { continuation ->
+            val call = try {
+                client.newCall(authRequest("$baseUrl$path").get().build())
+            } catch (error: Exception) {
+                continuation.resume(Result.failure(error))
+                return@suspendCancellableCoroutine
+            }
+            continuation.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    continuation.resume(Result.failure(e))
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    val result = response.use {
+                        try {
+                            if (!it.isSuccessful) throw apiFailure(it, path)
+                            val body = it.body ?: throw IOException("Missing panel response body")
+                            Result.success(decode(body.readUtf8Bounded(2 * 1024 * 1024L)))
+                        } catch (error: Exception) {
+                            Result.failure(error)
+                        }
+                    }
+                    continuation.resume(result)
+                }
+            })
+        }
 
     // --- Health check ---
 

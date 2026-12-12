@@ -143,7 +143,6 @@ fun BridgeScreen(
     // === END PHASE3-safety-rails ===
     onNavigateToChat: () -> Unit = {},
     onNavigateToManage: () -> Unit = {},
-    onNavigateToSettings: () -> Unit = {},
     onNavigateToTerminal: () -> Unit = {},
     onNavigateToBotMode: () -> Unit = {},
     onNavigateToPermissions: () -> Unit = {},

@@ -1747,6 +1747,13 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
     private val _apiClient = MutableStateFlow<HermesApiClient?>(null)
     val apiClient: StateFlow<HermesApiClient?> = _apiClient.asStateFlow()
 
+    private var apiClientConnectionId: String? = null
+
+    internal fun panelApiClientForConnection(connectionId: String?): HermesApiClient? =
+        _apiClient.value.takeIf {
+            connectionId == activeConnectionId.value && connectionId == apiClientConnectionId
+        }
+
     private val _chatApiClient = MutableStateFlow<HermesApiClient?>(null)
     val chatApiClient: StateFlow<HermesApiClient?> = _chatApiClient.asStateFlow()
     private val _activeConversationTransport = MutableStateFlow<SessionTransport?>(null)
@@ -7630,6 +7637,7 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     private suspend fun rebuildApiClient() {
+        val connectionId = activeConnectionId.value
         val url = effectiveApiServerUrlSnapshot()
         val key = apiKeyForClientBuild()
 
@@ -7647,6 +7655,7 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
                     url, includeRelaySessionHeader = false
                 ),
             )
+            apiClientConnectionId = connectionId
             _apiClient.value = client
             shutdownClientOffMain(oldClient)
             val ok = client.checkHealth()
