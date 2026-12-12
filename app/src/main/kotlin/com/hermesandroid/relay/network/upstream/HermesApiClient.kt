@@ -509,6 +509,13 @@ class HermesApiClient(
     internal suspend fun getPanelTags(): Result<List<PanelTag>> =
         getPanel("/panel/tags") { json.decodePanelList<PanelTag>(it, "tags") }
 
+    internal suspend fun getProjectMemos(): Result<List<ProjectMemo>> =
+        getPanel("/remark/memos") {
+            val response = json.decodeFromString<ProjectMemosResponse>(it)
+            require(response.ok) { "Remark request failed" }
+            requireNotNull(response.data).items
+        }
+
     private suspend fun <T> getPanel(path: String, decode: (String) -> T): Result<T> =
         suspendCancellableCoroutine { continuation ->
             val call = try {

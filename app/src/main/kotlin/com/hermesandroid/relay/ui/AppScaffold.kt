@@ -2408,7 +2408,13 @@ internal fun AppScaffold() {
                     )
                 }
                 composable(Screen.Projects.route) {
-                    ProjectsScreen()
+                    val projectConnectionId by connectionViewModel.activeConnectionId.collectAsState()
+                    val apiClient by connectionViewModel.apiClient.collectAsState()
+                    key(projectConnectionId, apiClient) {
+                        ProjectsScreen {
+                            connectionViewModel.panelApiClientForConnection(projectConnectionId)
+                        }
+                    }
                 }
                 composable(Screen.Info.route) {
                     val infoConnectionId by connectionViewModel.activeConnectionId.collectAsState()
