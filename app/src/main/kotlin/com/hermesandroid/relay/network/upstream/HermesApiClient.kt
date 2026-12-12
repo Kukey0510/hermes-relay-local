@@ -527,6 +527,9 @@ class HermesApiClient(
     internal suspend fun getPanelTags(): Result<List<PanelTag>> =
         getPanel("/panel/tags") { json.decodePanelList<PanelTag>(it, "tags") }
 
+    suspend fun getSessionTags(): Result<List<SessionTag>> =
+        getPanel("/panel/session-tags") { json.decodePanelList<SessionTag>(it, "tags") }
+
     internal suspend fun getProjectMemos(): Result<List<ProjectMemo>> =
         getPanel("/remark/memos") {
             val response = json.decodeFromString<ProjectMemosResponse>(it)

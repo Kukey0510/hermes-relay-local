@@ -34,6 +34,23 @@ class HermesPanelApiTest {
             server.enqueue(MockResponse().setBody(
                 """{"updated_at":"2026-12-07 11:22:35","tags":[{"name":"android","note":null,"count":3,"updated_at":null}]}""",
             ))
+            server.enqueue(MockResponse().setBody(
+                """
+                {
+                  "updated_at":"2026-12-07 11:22:35",
+                  "tags":[{
+                    "name":"Relay CUA 优化",
+                    "note":"relay computer use 优化",
+                    "updated_at":"2026-11-26 12:36:25",
+                    "sessions":[{
+                      "session_id":"20261126_115110_57f2c187",
+                      "title":"Example",
+                      "platform":"qqbot"
+                    }]
+                  }]
+                }
+                """.trimIndent(),
+            ))
             val sharedClient = OkHttpClient.Builder().addInterceptor { chain ->
                 chain.proceed(chain.request().newBuilder().header("X-Test-Client", "shared").build())
             }.build()
@@ -52,7 +69,16 @@ class HermesPanelApiTest {
             assertEquals("active", idea.status)
             assertEquals(PanelTag("android", 3), api.getPanelTags().getOrThrow().single())
 
-            for (name in listOf("quota", "ideas", "tags")) {
+            assertEquals(
+                SessionTag(
+                    name = "Relay CUA 优化",
+                    note = "relay computer use 优化",
+                    sessions = listOf(TagSession("20261126_115110_57f2c187", "Example", "qqbot")),
+                ),
+                api.getSessionTags().getOrThrow().single(),
+            )
+
+            for (name in listOf("quota", "ideas", "tags", "session-tags")) {
                 val request = requireNotNull(server.takeRequest(2, TimeUnit.SECONDS))
                 assertEquals("GET", request.method)
                 assertEquals("/base/panel/$name", request.path)
@@ -76,6 +102,8 @@ class HermesPanelApiTest {
             ))
             server.enqueue(MockResponse().setResponseCode(503))
             server.enqueue(MockResponse().setBody("""{"tags":[]}"""))
+            server.enqueue(MockResponse().setBody("""{"tags":[]}"""))
+            server.enqueue(MockResponse().setResponseCode(404))
             val api = HermesApiClient(server.url("/").toString(), "test-key")
 
             val quota = api.getPanelQuota().getOrThrow()
@@ -83,6 +111,8 @@ class HermesPanelApiTest {
             assertNull(quota.codex.plan)
             assertTrue(api.getPanelIdeas().isFailure)
             assertTrue(api.getPanelTags().getOrThrow().isEmpty())
+            assertTrue(api.getSessionTags().getOrThrow().isEmpty())
+            assertTrue(api.getSessionTags().isFailure)
         }
     }
 }

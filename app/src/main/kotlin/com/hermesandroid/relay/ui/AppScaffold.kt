@@ -42,6 +42,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
+import com.hermesandroid.relay.ui.components.LocalSessionTagsClient
 import com.hermesandroid.relay.ui.components.ThemedMessageHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -1825,16 +1826,24 @@ internal fun AppScaffold() {
                     )
                 }
                 composable(Screen.SessionList.route) {
-                    com.hermesandroid.relay.ui.screens.SessionListScreen(
-                        chatViewModel = chatViewModel,
-                        supervisedPolicy = supervisedPolicy,
-                        onOpenSession = { sessionId ->
-                            navController.navigate(Screen.Chat.route(sessionId = sessionId))
-                        },
-                        onNewSession = {
-                            navController.navigate(Screen.Chat.route())
-                        },
-                    )
+                    val sessionConnectionId by connectionViewModel.activeConnectionId.collectAsState()
+                    val apiClient by connectionViewModel.apiClient.collectAsState()
+                    val sessionTagsClient = apiClient?.takeIf {
+                        it == connectionViewModel.panelApiClientForConnection(sessionConnectionId) &&
+                            (!supervisedPolicy.enabled || supervisedPolicy.capabilities.conversationHistory)
+                    }
+                    CompositionLocalProvider(LocalSessionTagsClient provides sessionTagsClient) {
+                        com.hermesandroid.relay.ui.screens.SessionListScreen(
+                            chatViewModel = chatViewModel,
+                            supervisedPolicy = supervisedPolicy,
+                            onOpenSession = { sessionId ->
+                                navController.navigate(Screen.Chat.route(sessionId = sessionId))
+                            },
+                            onNewSession = {
+                                navController.navigate(Screen.Chat.route())
+                            },
+                        )
+                    }
                 }
                 composable(
                     route = Screen.Chat.route,

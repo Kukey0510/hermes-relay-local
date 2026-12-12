@@ -4676,4 +4676,8 @@
     <string name="recorder_collapse">收起控件</string>
     <string name="recorder_gesture_count">%1$d 个手势</string>
     <string name="recorder_forward_failed">这一手没转发成功</string>
+    <string name="drawer_session_tags">标签</string>
+    <string name="drawer_session_tags_refresh">刷新会话标签</string>
+    <string name="drawer_session_tags_load_failed">加载会话标签失败</string>
+    <string name="drawer_session_tags_empty">没有会话标签</string>
 </resources>

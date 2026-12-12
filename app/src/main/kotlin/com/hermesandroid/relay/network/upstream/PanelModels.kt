@@ -61,6 +61,20 @@ internal data class PanelIdea(
 @Serializable
 internal data class PanelTag(val name: String, val count: Int)
 
+@Serializable
+data class SessionTag(
+    val name: String,
+    val note: String? = null,
+    val sessions: List<TagSession>,
+)
+
+@Serializable
+data class TagSession(
+    @SerialName("session_id") val sessionId: String,
+    val title: String? = null,
+    val platform: String? = null,
+)
+
 internal inline fun <reified T> Json.decodePanelList(body: String, key: String): List<T> {
     val root = parseToJsonElement(body)
     val rows = if (root is JsonObject) requireNotNull(root[key]) else root

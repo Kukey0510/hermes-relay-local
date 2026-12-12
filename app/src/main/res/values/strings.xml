@@ -4821,4 +4821,8 @@
     <string name="recorder_collapse">Collapse controls</string>
     <string name="recorder_gesture_count">%1$d gestures</string>
     <string name="recorder_forward_failed">This gesture could not be forwarded</string>
+    <string name="drawer_session_tags">Tags</string>
+    <string name="drawer_session_tags_refresh">Refresh session tags</string>
+    <string name="drawer_session_tags_load_failed">Could not load session tags</string>
+    <string name="drawer_session_tags_empty">No session tags</string>
 </resources>

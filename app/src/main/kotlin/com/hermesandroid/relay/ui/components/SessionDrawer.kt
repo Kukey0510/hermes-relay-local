@@ -5,6 +5,7 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.SweepGradient
+import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.LinearEasing
@@ -87,6 +88,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -118,6 +120,8 @@ import com.hermesandroid.relay.data.SessionOrganization
 import com.hermesandroid.relay.data.ChatSession
 import com.hermesandroid.relay.data.SessionActivityState
 import com.hermesandroid.relay.data.SupervisedSessionActions
+import com.hermesandroid.relay.network.upstream.HermesApiClient
+import com.hermesandroid.relay.network.upstream.SessionTag
 import com.hermesandroid.relay.ui.theme.RelayRefresh
 import com.hermesandroid.relay.ui.theme.appearanceRoundedCornerShape
 import com.hermesandroid.relay.ui.theme.ProfileAccentSwatches
@@ -139,6 +143,8 @@ internal enum class SessionDrawerFilter {
     Pinned,
     Archive,
 }
+
+internal val LocalSessionTagsClient = staticCompositionLocalOf<HermesApiClient?> { null }
 
 internal const val SESSION_DRAWER_LIST_TAG = "session-drawer-list"
 internal const val UNPINNED_STAR_ALPHA = 0.45f
@@ -496,6 +502,28 @@ fun SessionListBody(
     LaunchedEffect(organization.tags) {
         selectedTags = selectedTags.intersect(organization.tags)
     }
+    val sessionTagsClient = LocalSessionTagsClient.current.takeIf { asFullPage }
+    var sessionTags by remember(sessionTagsClient) { mutableStateOf<List<SessionTag>?>(null) }
+    var selectedSessionTag by remember(sessionTagsClient) { mutableStateOf<String?>(null) }
+    var refreshingSessionTags by remember(sessionTagsClient) { mutableStateOf(false) }
+    val tagContext = LocalContext.current
+    LaunchedEffect(sessionTagsClient, refreshingSessionTags) {
+        if (sessionTagsClient == null || !refreshingSessionTags) return@LaunchedEffect
+        val message = sessionTagsClient.getSessionTags().fold(
+            onSuccess = { tags ->
+                sessionTags = tags
+                selectedSessionTag = selectedSessionTag?.takeIf { name -> tags.any { it.name == name } }
+                R.string.drawer_session_tags_empty.takeIf { tags.isEmpty() }
+            },
+            onFailure = { R.string.drawer_session_tags_load_failed },
+        )
+        refreshingSessionTags = false
+        message?.let { Toast.makeText(tagContext, it, Toast.LENGTH_SHORT).show() }
+    }
+    val taggedSessionIds = remember(sessionTags, selectedSessionTag) {
+        sessionTags?.firstOrNull { it.name == selectedSessionTag }
+            ?.sessions?.mapTo(mutableSetOf()) { it.sessionId }
+    }
     val listState = rememberLazyListState()
     val trimmedQuery = query.trim()
     // Threads affordance shows when the capability is active OR there's already at least one
@@ -652,6 +680,12 @@ fun SessionListBody(
     } else {
         scopeSubtitle
     }
+    val renderedGroups = remember(groupedRows, taggedSessionIds) {
+        if (taggedSessionIds == null) groupedRows else groupedRows.mapNotNull { group ->
+            val matchingRows = group.rows.filter { it.session.sessionId in taggedSessionIds }
+            matchingRows.takeIf { it.isNotEmpty() }?.let { group.copy(rows = it) }
+        }
+    }
     val projectGroupKeys = remember(groupedRows) { groupedRows.map { it.key } }
     var expandedProjectGroups by remember(projectGroupKeys) {
         val initialGroup = projectGroupKeys.firstOrNull { key -> !key.endsWith(":No project") }
@@ -682,6 +716,41 @@ fun SessionListBody(
         }
     }
 
+    val refreshSessionTags: @Composable () -> Unit = {
+        IconButton(
+            onClick = { refreshingSessionTags = true },
+            enabled = !refreshingSessionTags,
+        ) {
+            if (refreshingSessionTags) {
+                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+            } else {
+                Icon(
+                    Icons.Filled.Refresh,
+                    contentDescription = stringResource(R.string.drawer_session_tags_refresh),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+    }
+    val emptySessions: @Composable () -> Unit = {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = if (sourceRows.isEmpty()) stringResource(R.string.drawer_no_sessions) else stringResource(R.string.drawer_no_matching_sessions),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = stringResource(R.string.drawer_start_conversation),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
     val panel: @Composable () -> Unit = {
         Column(modifier = Modifier.padding(16.dp)) {
             // Header
@@ -979,18 +1048,43 @@ fun SessionListBody(
                     selectedTags = if (tag in selectedTags) selectedTags - tag else selectedTags + tag
                 },
             )
-            if (supervisedSessionActions == null) {
-                TextButton(
-                    onClick = { customizeOpen = true },
-                    modifier = Modifier.align(Alignment.Start),
-                ) {
-                    Icon(
-                        Icons.Filled.FilterList,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.drawer_customize_sessions))
+            if (sessionTagsClient != null && sessionTags?.isEmpty() != true) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    refreshSessionTags()
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(stringResource(R.string.drawer_session_tags), style = relayMetadataStyle())
+                        sessionTags.orEmpty().forEach { tag ->
+                            FilterChip(
+                                selected = selectedSessionTag == tag.name,
+                                onClick = {
+                                    selectedSessionTag = tag.name.takeUnless { it == selectedSessionTag }
+                                },
+                                label = { Text(tag.name, style = relayMetadataStyle()) },
+                            )
+                        }
+                    }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (supervisedSessionActions == null) {
+                    TextButton(
+                        onClick = { customizeOpen = true },
+                    ) {
+                        Icon(
+                            Icons.Filled.FilterList,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.drawer_customize_sessions))
+                    }
+                }
+                if (sessionTagsClient != null && sessionTags?.isEmpty() == true) {
+                    refreshSessionTags()
                 }
             }
             // "+ New Thread" — Discord-style user-created thread, shown when the
@@ -1084,24 +1178,8 @@ fun SessionListBody(
                     }
                 }
             }
-        } else if (visibleRows.isEmpty()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = if (sourceRows.isEmpty()) stringResource(R.string.drawer_no_sessions) else stringResource(R.string.drawer_no_matching_sessions),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = stringResource(R.string.drawer_start_conversation),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+        } else if (visibleRows.isEmpty() && taggedSessionIds == null) {
+            emptySessions()
         } else {
             LazyColumn(
                 state = listState,
@@ -1129,7 +1207,10 @@ fun SessionListBody(
                         }
                     }
                 }
-                groupedRows.forEach { group ->
+                if (renderedGroups.isEmpty()) {
+                    item(key = "sessions-no-tag-matches") { emptySessions() }
+                }
+                renderedGroups.forEach { group ->
                     val isProjectGroup = !organizeAll && viewOptions.grouping == SessionDrawerGrouping.Project
                     val expanded = if (organizeAll) group.key !in organization.collapsedGroups
                         else !isProjectGroup || group.key in expandedProjectGroups
