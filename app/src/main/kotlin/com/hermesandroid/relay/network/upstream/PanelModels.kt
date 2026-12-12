@@ -11,7 +11,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.serializer
 
 /**
- * Shapes returned by the relay-gateway `/panel/*` endpoints. Every window is nullable on purpose:
+ * Shapes returned by the relay-gateway `/panel/...` endpoints. Every window is nullable on purpose:
  * the gateway answers 200 with a `null` slice plus an `error` string when one provider's usage
  * script cannot be parsed, so a missing window must degrade to "unknown", not crash the decode.
  */
