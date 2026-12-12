@@ -127,24 +127,30 @@ private fun <T> LazyListScope.panelCard(
 private fun QuotaDetails(quota: PanelQuota) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("OCG", style = MaterialTheme.typography.titleMedium)
-        QuotaWindow(R.string.tab_info_five_hours, quota.ocg.fiveHours)
+        QuotaWindow(R.string.tab_info_five_hours, quota.ocg.rolling)
         QuotaWindow(R.string.tab_info_this_week, quota.ocg.weekly)
         QuotaWindow(R.string.tab_info_this_month, quota.ocg.monthly)
         Text("Codex", style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.tab_info_plan, quota.codex.plan))
+        quota.codex.plan?.let { Text(stringResource(R.string.tab_info_plan, it)) }
         QuotaWindow(R.string.tab_info_five_hours, quota.codex.fiveHours)
         QuotaWindow(R.string.tab_info_this_week, quota.codex.weekly)
     }
 }
 
 @Composable
-private fun QuotaWindow(label: Int, window: PanelQuotaWindow) {
+private fun QuotaWindow(label: Int, window: PanelQuotaWindow?) {
     Text(
-        stringResource(
-            R.string.tab_info_quota_window,
-            stringResource(label),
-            window.remainingPercent,
-            window.resetAt,
-        ),
+        if (window == null) {
+            // The gateway answers a null window (plus an error string) when one usage script
+            // cannot be parsed; render it as unknown instead of dropping the whole card.
+            stringResource(label) + " · --"
+        } else {
+            stringResource(
+                R.string.tab_info_quota_window,
+                stringResource(label),
+                window.remainingPercent,
+                window.resetsAt ?: "--",
+            )
+        },
     )
 }

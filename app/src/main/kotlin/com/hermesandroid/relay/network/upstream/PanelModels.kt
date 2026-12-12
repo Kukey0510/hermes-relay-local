@@ -1,47 +1,48 @@
 package com.hermesandroid.relay.network.upstream
 
 import kotlin.math.roundToInt
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonNames
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.serializer
 
+/**
+ * Shapes returned by the relay-gateway `/panel/*` endpoints. Every window is nullable on purpose:
+ * the gateway answers 200 with a `null` slice plus an `error` string when one provider's usage
+ * script cannot be parsed, so a missing window must degrade to "unknown", not crash the decode.
+ */
 @Serializable
 internal data class PanelQuota(
-    val ocg: PanelOcgQuota,
-    val codex: PanelCodexQuota,
+    val ocg: PanelOcgQuota = PanelOcgQuota(),
+    val codex: PanelCodexQuota = PanelCodexQuota(),
 )
 
-@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 internal data class PanelOcgQuota(
-    @SerialName("5h")
-    @JsonNames("five_hours", "five_hour")
-    val fiveHours: PanelQuotaWindow,
-    @JsonNames("week") val weekly: PanelQuotaWindow,
-    @JsonNames("month") val monthly: PanelQuotaWindow,
+    val rolling: PanelQuotaWindow? = null,
+    val weekly: PanelQuotaWindow? = null,
+    val monthly: PanelQuotaWindow? = null,
 )
 
-@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 internal data class PanelCodexQuota(
-    @SerialName("5h")
-    @JsonNames("five_hours", "five_hour")
-    val fiveHours: PanelQuotaWindow,
-    @JsonNames("week") val weekly: PanelQuotaWindow,
-    val plan: String,
-)
+    @SerialName("five_hour") val fiveHours: PanelQuotaWindow? = null,
+    val weekly: PanelQuotaWindow? = null,
+) {
+    /** The plan name rides on the weekly window in the gateway payload. */
+    val plan: String? get() = weekly?.plan
+}
 
 @Serializable
 internal data class PanelQuotaWindow(
-    @SerialName("used_percent") val usedPercent: Double,
-    @SerialName("reset_at") val resetAt: String,
+    @SerialName("used_percent") val usedPercent: Double = 0.0,
+    @SerialName("resets_at") val resetsAt: String? = null,
+    @SerialName("next_reset") val nextReset: String? = null,
+    val plan: String? = null,
 ) {
     val remainingPercent: Int get() = (100 - usedPercent).roundToInt()
 }

@@ -504,7 +504,7 @@ class HermesApiClient(
         getPanel("/panel/quota") { json.decodeFromString<PanelQuota>(it) }
 
     internal suspend fun getPanelIdeas(): Result<List<PanelIdea>> =
-        getPanel("/panel/ideas") { json.decodePanelList<PanelIdea>(it, "ideas") }
+        getPanel("/panel/ideas") { json.decodePanelList<PanelIdea>(it, "items") }
 
     internal suspend fun getPanelTags(): Result<List<PanelTag>> =
         getPanel("/panel/tags") { json.decodePanelList<PanelTag>(it, "tags") }
