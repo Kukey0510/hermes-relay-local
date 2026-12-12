@@ -4712,6 +4712,16 @@
     <string name="tab_projects_expand_body">Show full text</string>
     <string name="tab_projects_collapse_body">Hide full text</string>
     <string name="tab_projects_no_body">No text</string>
+    <string name="tab_projects_delete">Delete</string>
+    <string name="tab_projects_delete_confirm">Delete this memo?</string>
+    <string name="tab_projects_delete_message">Delete “%1$s”?</string>
+    <string name="tab_projects_delete_error">Couldn’t delete the memo. Try again.</string>
+    <string name="project_reminder_channel">Memo reminders</string>
+    <string name="project_reminder_due">Due reminder</string>
+    <string name="project_reminder_permission">Allow notifications in Android settings to receive memo reminders.</string>
+    <string name="tab_info_load">Load data</string>
+    <string name="tab_info_retry">Retry</string>
+    <string name="tab_info_quota_empty">No quota data available.</string>
     <string name="tab_info_quota">Quota</string>
     <string name="tab_info_ideas">Ideas</string>
     <string name="tab_info_tags">Tags</string>

@@ -90,6 +90,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.hermesandroid.relay.R
 import com.hermesandroid.relay.HermesRelayApp
+import com.hermesandroid.relay.notifications.ProjectReminders
 import com.hermesandroid.relay.ui.components.CrashReportGate
 import com.hermesandroid.relay.ui.components.CandidateBuildBanner
 import com.hermesandroid.relay.ui.components.DemoModeBanner
@@ -423,6 +424,17 @@ internal fun AppScaffold() {
     val supervisedPinnedProfile = appRuntimeState.supervisedPinnedProfile
     val chatSupervisedPolicy = appRuntimeState.chatSupervisedPolicy
     var parentAccessUnlocked by appRuntimeState.parentAccessUnlocked
+
+    val projectsApiClient by connectionViewModel.apiClient.collectAsState()
+    LaunchedEffect(connectionStoreHydrated, activeConnectionId, projectsApiClient) {
+        if (connectionStoreHydrated) {
+            ProjectReminders.start(
+                applicationContext,
+                activeConnectionId,
+                connectionViewModel.panelApiClientForConnection(activeConnectionId),
+            )
+        }
+    }
 
     LaunchedEffect(
         relayNavigationHydrated,
@@ -2420,7 +2432,7 @@ internal fun AppScaffold() {
                     val projectConnectionId by connectionViewModel.activeConnectionId.collectAsState()
                     val apiClient by connectionViewModel.apiClient.collectAsState()
                     key(projectConnectionId, apiClient) {
-                        ProjectsScreen {
+                        ProjectsScreen(projectConnectionId) {
                             connectionViewModel.panelApiClientForConnection(projectConnectionId)
                         }
                     }

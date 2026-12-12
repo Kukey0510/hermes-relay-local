@@ -55,6 +55,35 @@ class HermesProjectMemosApiTest {
     }
 
     @Test
+    fun deletesAnEncodedMemoIdWithTheConfiguredBearer() = runTest {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setResponseCode(204))
+            val api = HermesApiClient(server.url("/base/").toString(), "test-key")
+
+            api.deleteProjectMemo("memo/one").getOrThrow()
+
+            val request = requireNotNull(server.takeRequest(2, TimeUnit.SECONDS))
+            assertEquals("DELETE", request.method)
+            assertEquals("/base/remark/memos/memo%2Fone", request.path)
+            assertEquals("Bearer test-key", request.getHeader("Authorization"))
+        }
+    }
+
+    @Test
+    fun reportsRemarkAndHttpDeletionFailures() = runTest {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("""{"ok":true}"""))
+            server.enqueue(MockResponse().setBody("""{"ok":false}"""))
+            server.enqueue(MockResponse().setResponseCode(503))
+            val api = HermesApiClient(server.url("/").toString(), "test-key")
+
+            assertTrue(api.deleteProjectMemo("memo").isSuccess)
+            assertTrue(api.deleteProjectMemo("memo").isFailure)
+            assertTrue(api.deleteProjectMemo("memo").isFailure)
+        }
+    }
+
+    @Test
     fun distinguishesAnEmptyListFromInvalidResponses() = runTest {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setBody("""{"ok":true,"data":{"items":[]}}"""))

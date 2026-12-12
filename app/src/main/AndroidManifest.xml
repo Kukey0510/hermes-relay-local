@@ -11,6 +11,8 @@
          on API 33+ from the Chat Settings toggle. Lives in main (not just the
          sideload overlay) so the googlePlay flavor can notify too. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <!-- Opt-in "Keep connected in background" (GatewayKeepAliveService). In main
          (not the sideload overlay) so the googlePlay flavor ships it too — the
@@ -136,6 +138,19 @@
         <receiver
             android:name=".notifications.ProactiveReplyReceiver"
             android:exported="false" />
+
+        <receiver
+            android:name=".notifications.ProjectReminderReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".notifications.ProjectReminderRestoreReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Protects user-started active turns automatically; the optional
              "Persistent connection" setting extends the same foreground

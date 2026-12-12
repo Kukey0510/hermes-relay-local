@@ -537,10 +537,35 @@ class HermesApiClient(
             requireNotNull(response.data).items
         }
 
+    internal suspend fun deleteProjectMemo(id: String): Result<Unit> {
+        val path = "/remark/memos"
+        val url = "$baseUrl$path".toHttpUrlOrNull()
+        if (url == null || id.isEmpty() || id == "." || id == "..") {
+            return Result.failure(IllegalArgumentException("Invalid memo URL or ID"))
+        }
+        return requestPanel(path, {
+            authRequest(url.newBuilder().addPathSegment(id).build().toString()).delete().build()
+        }) { body ->
+            if (body.isNotBlank()) {
+                require(json.decodeFromString<JsonObject>(body).booleanFlag("ok")) { "Remark delete failed" }
+            }
+        }
+    }
+
     private suspend fun <T> getPanel(path: String, decode: (String) -> T): Result<T> =
+        requestPanel(path, { authRequest("$baseUrl$path").get().build() }) { body ->
+            if (body.isEmpty()) throw IOException("Missing panel response body")
+            decode(body)
+        }
+
+    private suspend fun <T> requestPanel(
+        path: String,
+        request: () -> Request,
+        decode: (String) -> T,
+    ): Result<T> =
         suspendCancellableCoroutine { continuation ->
             val call = try {
-                client.newCall(authRequest("$baseUrl$path").get().build())
+                client.newCall(request())
             } catch (error: Exception) {
                 continuation.resume(Result.failure(error))
                 return@suspendCancellableCoroutine
@@ -555,8 +580,8 @@ class HermesApiClient(
                     val result = response.use {
                         try {
                             if (!it.isSuccessful) throw apiFailure(it, path)
-                            val body = it.body ?: throw IOException("Missing panel response body")
-                            Result.success(decode(body.readUtf8Bounded(2 * 1024 * 1024L)))
+                            val body = it.body?.readUtf8Bounded(2 * 1024 * 1024L).orEmpty()
+                            Result.success(decode(body))
                         } catch (error: Exception) {
                             Result.failure(error)
                         }

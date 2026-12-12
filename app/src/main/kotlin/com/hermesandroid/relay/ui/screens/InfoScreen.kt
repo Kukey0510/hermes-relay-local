@@ -4,20 +4,24 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -31,97 +35,134 @@ import com.hermesandroid.relay.network.upstream.PanelTag
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun InfoScreen(apiClient: () -> HermesApiClient?) {
     val scope = rememberCoroutineScope()
-    val quota = remember { PanelCardState<PanelQuota>() }
-    val ideas = remember { PanelCardState<List<PanelIdea>>() }
-    val tags = remember { PanelCardState<List<PanelTag>>() }
+    val quota = remember { PanelTabState<PanelQuota>() }
+    val ideas = remember { PanelTabState<List<PanelIdea>>() }
+    val tags = remember { PanelTabState<List<PanelTag>>() }
+    var selected by rememberSaveable { mutableStateOf(0) }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        item {
-            Text(stringResource(R.string.tab_info_title), style = MaterialTheme.typography.titleLarge)
-        }
-        panelCard(R.string.tab_info_quota, quota, scope) { apiClient()?.getPanelQuota() }
-        panelCard(R.string.tab_info_ideas, ideas, scope) { apiClient()?.getPanelIdeas() }
-        panelCard(R.string.tab_info_tags, tags, scope) { apiClient()?.getPanelTags() }
+    val loadQuota = { quota.load(scope) { apiClient()?.getPanelQuota() } }
+    val loadIdeas = { ideas.load(scope) { apiClient()?.getPanelIdeas() } }
+    val loadTags = { tags.load(scope) { apiClient()?.getPanelTags() } }
+    val tabs = listOf(
+        R.string.tab_info_quota to loadQuota,
+        R.string.tab_info_ideas to loadIdeas,
+        R.string.tab_info_tags to loadTags,
+    )
 
-        quota.result?.getOrNull()?.let { result ->
-            item { QuotaDetails(result) }
-        }
-        ideas.result?.getOrNull()?.let { rows ->
-            item { Text(stringResource(R.string.tab_info_ideas), style = MaterialTheme.typography.titleMedium) }
-            if (rows.isEmpty()) item { Text(stringResource(R.string.tab_info_ideas_empty)) }
-            items(rows) { idea ->
-                ListItem(
-                    headlineContent = { Text(idea.title) },
-                    supportingContent = {
-                        Text(stringResource(R.string.tab_info_idea_details, idea.id.content, idea.status))
+    Column(Modifier.fillMaxSize()) {
+        PrimaryTabRow(selectedTabIndex = selected) {
+            tabs.forEachIndexed { index, (label, load) ->
+                Tab(
+                    selected = selected == index,
+                    onClick = {
+                        selected = index
+                        load()
                     },
+                    text = { Text(stringResource(label)) },
                 )
             }
         }
-        tags.result?.getOrNull()?.let { rows ->
-            item { Text(stringResource(R.string.tab_info_tags), style = MaterialTheme.typography.titleMedium) }
-            if (rows.isEmpty()) item { Text(stringResource(R.string.tab_info_tags_empty)) }
-            items(rows) { tag ->
-                ListItem(
-                    headlineContent = { Text(tag.name) },
-                    trailingContent = { Text(stringResource(R.string.tab_info_tag_count, tag.count)) },
-                )
-            }
-        }
-    }
-}
 
-private class PanelCardState<T> {
-    var loading by mutableStateOf(false)
-    var unavailable by mutableStateOf(false)
-    var result by mutableStateOf<Result<T>?>(null)
-}
-
-private fun <T> LazyListScope.panelCard(
-    title: Int,
-    state: PanelCardState<T>,
-    scope: CoroutineScope,
-    fetch: suspend () -> Result<T>?,
-) {
-    item(key = title) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !state.loading,
-            onClick = {
-                state.loading = true
-                state.result = null
-                state.unavailable = false
-                scope.launch {
-                    try {
-                        val result = fetch()
-                        state.unavailable = result == null
-                        state.result = result
-                    } finally {
-                        state.loading = false
+        key(selected) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                when (selected) {
+                    0 -> panelContent(quota, loadQuota) { value ->
+                        item {
+                            if (value.hasQuotaData()) {
+                                QuotaDetails(value)
+                            } else {
+                                Text(stringResource(R.string.tab_info_quota_empty))
+                            }
+                        }
+                    }
+                    1 -> panelContent(ideas, loadIdeas) { rows ->
+                        if (rows.isEmpty()) item { Text(stringResource(R.string.tab_info_ideas_empty)) }
+                        items(rows) { idea ->
+                            ListItem(
+                                headlineContent = { Text(idea.title) },
+                                supportingContent = {
+                                    Text(stringResource(R.string.tab_info_idea_details, idea.id.content, idea.status))
+                                },
+                            )
+                        }
+                    }
+                    2 -> panelContent(tags, loadTags) { rows ->
+                        if (rows.isEmpty()) item { Text(stringResource(R.string.tab_info_tags_empty)) }
+                        items(rows) { tag ->
+                            ListItem(
+                                headlineContent = { Text(tag.name) },
+                                trailingContent = { Text(stringResource(R.string.tab_info_tag_count, tag.count)) },
+                            )
+                        }
                     }
                 }
-            },
-        ) {
-            Column(Modifier.padding(16.dp)) {
-                Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
-                val status = when {
-                    state.loading -> R.string.tab_info_loading
-                    state.unavailable -> R.string.tab_info_no_connection
-                    state.result?.isFailure == true -> R.string.tab_info_error
-                    else -> null
-                }
-                status?.let { Text(stringResource(it)) }
             }
         }
     }
 }
+
+private class PanelTabState<T> {
+    var loading by mutableStateOf(false)
+        private set
+    var unavailable by mutableStateOf(false)
+        private set
+    var result by mutableStateOf<Result<T>?>(null)
+        private set
+
+    fun load(scope: CoroutineScope, fetch: suspend () -> Result<T>?) {
+        if (loading || result?.isSuccess == true) return
+        loading = true
+        unavailable = false
+        result = null
+        scope.launch {
+            try {
+                result = fetch()
+                unavailable = result == null
+            } finally {
+                loading = false
+            }
+        }
+    }
+}
+
+private fun <T : Any> LazyListScope.panelContent(
+    state: PanelTabState<T>,
+    load: () -> Unit,
+    content: LazyListScope.(T) -> Unit,
+) {
+    val result = state.result?.getOrNull()
+    if (result != null) {
+        content(result)
+    } else if (state.loading) {
+        item { Text(stringResource(R.string.tab_info_loading)) }
+    } else {
+        item {
+            val error = when {
+                state.unavailable -> R.string.tab_info_no_connection
+                state.result?.isFailure == true -> R.string.tab_info_error
+                else -> null
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
+                Button(onClick = load) {
+                    Text(stringResource(if (error == null) R.string.tab_info_load else R.string.tab_info_retry))
+                }
+            }
+        }
+    }
+}
+
+private fun PanelQuota.hasQuotaData(): Boolean =
+    ocg.rolling != null || ocg.weekly != null || ocg.monthly != null ||
+        codex.fiveHours != null || codex.weekly != null
 
 @Composable
 private fun QuotaDetails(quota: PanelQuota) {
@@ -142,7 +183,7 @@ private fun QuotaWindow(label: Int, window: PanelQuotaWindow?) {
     Text(
         if (window == null) {
             // The gateway answers a null window (plus an error string) when one usage script
-            // cannot be parsed; render it as unknown instead of dropping the whole card.
+            // cannot be parsed; render it as unknown when other quota data is available.
             stringResource(label) + " · --"
         } else {
             stringResource(

@@ -30,9 +30,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.MaterialTheme
@@ -528,7 +528,7 @@ sealed class Screen(
     data object Bridge : Screen("bridge", "Bridge", Icons.Filled.PhoneAndroid)
     data object Scripts : Screen("scripts", "Scripts", Icons.Filled.Code)
     data object Projects : Screen("projects", "Projects", Icons.AutoMirrored.Filled.List)
-    data object Info : Screen("info", "Info", Icons.Filled.Info)
+    data object Info : Screen("info", "Info", Icons.Filled.Dashboard)
     data object ScriptDetail : Screen("scripts/{scriptId}", "Script detail", Icons.Filled.Code) {
         const val ARG_SCRIPT_ID: String = "scriptId"
         fun route(scriptId: String): String = "scripts/${android.net.Uri.encode(scriptId)}"

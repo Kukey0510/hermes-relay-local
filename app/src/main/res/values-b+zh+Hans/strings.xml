@@ -4578,6 +4578,16 @@
     <string name="tab_projects_expand_body">展开正文</string>
     <string name="tab_projects_collapse_body">收起正文</string>
     <string name="tab_projects_no_body">无正文</string>
+    <string name="tab_projects_delete">删除</string>
+    <string name="tab_projects_delete_confirm">删除这条备忘？</string>
+    <string name="tab_projects_delete_message">要删除「%1$s」吗？</string>
+    <string name="tab_projects_delete_error">无法删除备忘，请重试。</string>
+    <string name="project_reminder_channel">备忘提醒</string>
+    <string name="project_reminder_due">到期提醒</string>
+    <string name="project_reminder_permission">请在 Android 设置中允许通知，以接收到期提醒。</string>
+    <string name="tab_info_load">加载数据</string>
+    <string name="tab_info_retry">重试</string>
+    <string name="tab_info_quota_empty">暂无额度数据。</string>
     <string name="tab_info_quota">额度</string>
     <string name="tab_info_ideas">想法</string>
     <string name="tab_info_tags">标签</string>
