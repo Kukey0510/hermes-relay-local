@@ -34,6 +34,9 @@ import com.hermesandroid.relay.data.DemoContent
 import com.hermesandroid.relay.data.MediaSettings
 import com.hermesandroid.relay.data.MediaSettingsRepository
 import com.hermesandroid.relay.data.MessageDeliveryStatus
+import com.hermesandroid.relay.data.runs.RunStatus
+import com.hermesandroid.relay.data.runs.RunsChatClient
+import com.hermesandroid.relay.data.useRunsChatTransport
 import com.hermesandroid.relay.data.MessageRole
 import com.hermesandroid.relay.data.applyMessageReaction
 import com.hermesandroid.relay.data.parseChatQuotedPrompt
@@ -177,6 +180,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -460,6 +464,26 @@ class ChatViewModel : ViewModel() {
      * All cancel/teardown sites operate on this handle.
      */
     private var activeStream: ActiveTurnHandle? = null
+    private var runsChatEnabled: () -> Boolean = { false }
+    private var activeRunsTurn: RunsTurn? = null
+    private var failedRunsPrompt: Pair<String, RunsPrompt>? = null
+
+    fun setRunsChatEnabledProvider(provider: () -> Boolean) {
+        runsChatEnabled = provider
+    }
+
+    private data class RunsPrompt(
+        val contextKey: String?,
+        val visibleSessionId: String?,
+        val sessionId: String,
+        val text: String,
+        val clientMsgId: String,
+    )
+
+    private class RunsTurn(val client: RunsChatClient) {
+        var runId: String? = null
+        var stopRequested = false
+    }
 
     /** Token bursts awaiting their next UI-sized publication window. */
     private var activeStreamDeltas: StreamDeltaCoalescer? = null
@@ -4931,7 +4955,7 @@ class ChatViewModel : ViewModel() {
             activeStreamDeltas = null
         }
         val droppedSseCheckpoint = if (!activeStreamIsGateway) buildTurnCheckpoint() else null
-        if (!activeStreamIsGateway) {
+        if (!activeStreamIsGateway && activeRunsTurn == null) {
             activeStream?.cancel()
             activeStream = null
         }
@@ -6586,62 +6610,72 @@ class ChatViewModel : ViewModel() {
         }
 
         val handler = chatHandler ?: return
-        val client = apiClient
-        if (
-            (streamingEndpoint != "gateway" && client == null) ||
-            (streamingEndpoint == "gateway" && gatewayClient == null)
-        ) {
-            val message = if (streamingEndpoint == "gateway") {
-                "This chat belongs to the Hermes Dashboard. Sign in or reconnect, then retry."
-            } else {
-                "API fallback is not configured for this connection."
-            }
-            // The composer clears after invoking Send. Keep its text in the
-            // handler-owned retry slot even though no transport accepted it.
-            handler.setLastSentMessage(text.trim())
-            handler.onStreamError(message)
-            publishChatFailure(
-                ChatFailureNotice(
-                    sessionId = handler.currentSessionId.value,
-                    turnId = "offline-${UUID.randomUUID()}",
-                    rawError = message,
-                    route = if (streamingEndpoint == "gateway") {
-                        ChatFailureRoute.GATEWAY
-                    } else {
-                        ChatFailureRoute.API_FALLBACK
-                    },
-                ),
-            )
-            return
-        }
-
-        // A new user action owns the recovery surface. The failed transcript
-        // row remains in history; only the composer-attached notice retires.
-        dismissChatFailure()
-
-        // Server slash commands (gateway transport only) execute via
-        // slash.exec / command.dispatch instead of becoming a prompt.
-        if (activeStream == null && maybeHandleServerSlashCommand(text.trim())) return
-
-        // Mid-turn: redirect on the gateway transport, queue everywhere else.
-        if (activeStream != null) {
-            if (
-                busyAction == BusyMessageAction.CorrectNow &&
-                (!supervisedModePolicy.enabled || supervisedModePolicy.capabilities.steerResponse) &&
-                streamingEndpoint == "gateway" &&
-                canCorrectBusyMessage(
-                    _steerableTurn.value, _pendingAttachments.value.isNotEmpty(),
-                    _pendingAsk.value != null, chatHandler?.turnStatus?.value, text,
-                )
-            ) {
-                steerActiveTurn(text.trim())
-            } else {
+        val runsEnabled = shouldSendRuns(handler, _pendingAttachments.value, nextInterfaceContextPrompt)
+        if (runsEnabled) {
+            dismissChatFailure()
+            if (activeStream != null || streamRecovery != null || handler.isStreaming.value) {
                 enqueueMessage(text.trim())
+            } else {
+                sendMessageInternal(apiClient, handler, text, runsEnabled = true)
             }
-            return
-        }
+        } else {
+            val client = apiClient
+            if (
+                (streamingEndpoint != "gateway" && client == null) ||
+                (streamingEndpoint == "gateway" && gatewayClient == null)
+            ) {
+                val message = if (streamingEndpoint == "gateway") {
+                    "This chat belongs to the Hermes Dashboard. Sign in or reconnect, then retry."
+                } else {
+                    "API fallback is not configured for this connection."
+                }
+                // The composer clears after invoking Send. Keep its text in the
+                // handler-owned retry slot even though no transport accepted it.
+                handler.setLastSentMessage(text.trim())
+                handler.onStreamError(message)
+                publishChatFailure(
+                    ChatFailureNotice(
+                        sessionId = handler.currentSessionId.value,
+                        turnId = "offline-${UUID.randomUUID()}",
+                        rawError = message,
+                        route = if (streamingEndpoint == "gateway") {
+                            ChatFailureRoute.GATEWAY
+                        } else {
+                            ChatFailureRoute.API_FALLBACK
+                        },
+                    ),
+                )
+                return
+            }
 
-        sendMessageInternal(client, handler, text)
+            // A new user action owns the recovery surface. The failed transcript
+            // row remains in history; only the composer-attached notice retires.
+            dismissChatFailure()
+
+            // Server slash commands (gateway transport only) execute via
+            // slash.exec / command.dispatch instead of becoming a prompt.
+            if (activeStream == null && maybeHandleServerSlashCommand(text.trim())) return
+
+            // Mid-turn: redirect on the gateway transport, queue everywhere else.
+            if (activeStream != null) {
+                if (
+                    busyAction == BusyMessageAction.CorrectNow &&
+                    (!supervisedModePolicy.enabled || supervisedModePolicy.capabilities.steerResponse) &&
+                    streamingEndpoint == "gateway" &&
+                    canCorrectBusyMessage(
+                        _steerableTurn.value, _pendingAttachments.value.isNotEmpty(),
+                        _pendingAsk.value != null, chatHandler?.turnStatus?.value, text,
+                    )
+                ) {
+                    steerActiveTurn(text.trim())
+                } else {
+                    enqueueMessage(text.trim())
+                }
+                return
+            }
+
+            sendMessageInternal(client, handler, text)
+        }
     }
 
     /**
@@ -9054,11 +9088,26 @@ class ChatViewModel : ViewModel() {
         return item.text
     }
 
+    private fun shouldSendRuns(
+        handler: ChatHandler,
+        attachments: List<Attachment>,
+        interfaceContextPrompt: String?,
+    ): Boolean {
+        val runsEnabled = runsChatEnabled()
+        val sessionId = handler.currentSessionId.value
+        return useRunsChatTransport(
+            runsEnabled = runsEnabled,
+            requiresLegacyRoute = runsEnabled && (
+                pendingThread != null ||
+                    handler.sessions.value.any { it.sessionId == sessionId && it.source == "phone" } ||
+                    attachments.any { !it.isLargePaste } || interfaceContextPrompt != null
+                ),
+        )
+    }
+
     private fun drainQueue() {
         val handler = chatHandler ?: return
         val client = apiClient
-        if (streamingEndpoint != "gateway" && client == null) return
-        if (streamingEndpoint == "gateway" && gatewayClient == null && client == null) return
         if (activeStream != null || streamRecovery != null) return
         val destination = currentQueueDestination() ?: return
         if (destination in pausedQueueDestinations) return
@@ -9067,6 +9116,11 @@ class ChatViewModel : ViewModel() {
                 it.sessionId == destination.second &&
                 it.ownerRunId in completedQueueOwnerRuns
         } ?: return
+        val runsEnabled = shouldSendRuns(handler, next.attachments, next.interfaceContextPrompt)
+        if (!runsEnabled) {
+            if (streamingEndpoint != "gateway" && client == null) return
+            if (streamingEndpoint == "gateway" && gatewayClient == null && client == null) return
+        }
         if (next.transport != streamingEndpoint) {
             queuedMessageItems.removeAll { it.id == next.id }
             publishQueuedMessages()
@@ -9080,7 +9134,10 @@ class ChatViewModel : ViewModel() {
             completedQueueOwnerRuns -= next.ownerRunId
         }
         publishQueuedMessages()
-        sendMessageInternal(client, handler, next.text, queuedFollowUp = true, queuedMessage = next)
+        sendMessageInternal(
+            client, handler, next.text, queuedFollowUp = true, queuedMessage = next,
+            runsEnabled = runsEnabled,
+        )
     }
 
     private fun sendMessageInternal(
@@ -9096,6 +9153,7 @@ class ChatViewModel : ViewModel() {
         explicitOnTransportAccepted: () -> Unit = { },
         explicitOnTransportFailed: (String) -> Unit = { },
         isolateComposer: Boolean = false,
+        runsEnabled: Boolean = false,
     ) {
         AppAnalytics.onMessageSent()
         val displayText = text.trim()
@@ -9184,6 +9242,20 @@ class ChatViewModel : ViewModel() {
                 val preview = displayText.take(50).let { if (displayText.length > 50) "$it…" else it }
                 if (preview.isNotBlank()) handler.renameSessionLocal(sid, preview)
             }
+        }
+
+        if (runsEnabled) {
+            startRunsTurn(
+                client, handler, assistantMessageId,
+                RunsPrompt(
+                    contextKey = activeProfileContextKey,
+                    visibleSessionId = sessionId,
+                    sessionId = sessionId ?: "api_${UUID.randomUUID()}",
+                    text = textTransport.message,
+                    clientMsgId = messageId,
+                ),
+            )
+            return
         }
 
         // runs/completions are sessionless on our side; gateway creates and
@@ -11172,6 +11244,171 @@ class ChatViewModel : ViewModel() {
         }
     }
 
+    private fun startRunsTurn(
+        api: HermesApiClient?,
+        handler: ChatHandler,
+        assistantId: String,
+        prompt: RunsPrompt,
+    ) {
+        failedRunsPrompt = null
+        var retryPrompt = prompt
+        fun pauseRunsQueue() {
+            val destination = currentQueueDestination() ?: return
+            if (queuedMessageItems.any { it.contextKey to it.sessionId == destination }) {
+                pausedQueueDestinations += destination
+                completedQueueOwnerRuns += prompt.clientMsgId
+                publishQueuedMessages()
+            }
+        }
+
+        fun fail(message: String) {
+            failedRunsPrompt = assistantId to retryPrompt
+            pauseRunsQueue()
+            handler.markError(assistantId)
+            handler.onStreamError(message)
+            AppAnalytics.onStreamError()
+            publishChatFailure(
+                ChatFailureNotice(
+                    sessionId = retryPrompt.visibleSessionId,
+                    turnId = assistantId,
+                    rawError = message,
+                    route = ChatFailureRoute.API_FALLBACK,
+                ),
+            )
+        }
+
+        if (api == null) {
+            handler.updateDeliveryStatus(prompt.clientMsgId, MessageDeliveryStatus.FAILED)
+            fail("API fallback is not configured for this connection.")
+            return
+        }
+        val turn = RunsTurn(api.runsChatClient(prompt.clientMsgId))
+        handler.updateDeliveryStatus(prompt.clientMsgId, MessageDeliveryStatus.SENDING)
+        handler.addPlaceholderMessage(
+            ChatMessage(
+                id = assistantId,
+                role = MessageRole.ASSISTANT,
+                content = "",
+                timestamp = System.currentTimeMillis(),
+                isStreaming = true,
+                agentName = handler.activeAgentName,
+            ),
+        )
+        activeRunsTurn = turn
+        activeStreamIsGateway = false
+        _steerableTurn.value = false
+        activeQueueOwnerRunId = prompt.clientMsgId
+        val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            try {
+                val submission = turn.client.submit(prompt.sessionId, prompt.text, prompt.clientMsgId)
+                val runId = submission.getOrElse {
+                    handler.updateDeliveryStatus(prompt.clientMsgId, MessageDeliveryStatus.FAILED)
+                    fail("Could not submit the run.")
+                    return@launch
+                }
+                turn.runId = runId
+                handler.updateDeliveryStatus(prompt.clientMsgId, MessageDeliveryStatus.DELIVERED)
+                if (prompt.visibleSessionId == null) {
+                    retryPrompt = prompt.copy(visibleSessionId = prompt.sessionId)
+                    handler.setSessionId(prompt.sessionId)
+                    onSessionChanged?.invoke(prompt.sessionId)
+                }
+                if (turn.stopRequested) requestRunsStop(turn)
+
+                val status = collectRunsStatus(turn.client, runId, handler, assistantId)
+                when (status?.state) {
+                    "completed" -> {
+                        finalizeTurnSideEffects(handler, assistantId)
+                        AppAnalytics.onStreamComplete(null, null)
+                    }
+                    "cancelled" -> {
+                        handler.markStopped(assistantId)
+                        handler.onStreamComplete(assistantId)
+                        AppAnalytics.onStreamCancelled()
+                        pauseRunsQueue()
+                    }
+                    "failed" -> fail(status?.errorCode ?: "The run failed.")
+                    else -> fail("Could not confirm the run's outcome.")
+                }
+            } finally {
+                if (activeRunsTurn === turn) {
+                    activeRunsTurn = null
+                    activeStream = null
+                    activeQueueOwnerRunId = null
+                }
+            }
+            drainQueue()
+        }
+        activeStream = ActiveTurnHandle {
+            activeRunsTurn = null
+            job.cancel()
+        }
+        job.start()
+    }
+
+    private suspend fun collectRunsStatus(
+        client: RunsChatClient,
+        runId: String,
+        handler: ChatHandler,
+        assistantId: String,
+    ): RunStatus? {
+        var lastSeq: Long? = null
+        var receivedText = false
+        val terminal = client.events(runId)
+            .catch { error -> if (error is CancellationException) throw error }
+            .firstOrNull { event ->
+                val seq = event.seq
+                if (seq != null && lastSeq?.let { seq <= it } == true) return@firstOrNull false
+                if (seq != null) lastSeq = seq
+                when (event.type) {
+                    "message.delta" -> event.payload.runsString("delta")?.takeIf { it.isNotEmpty() }?.let {
+                        receivedText = true
+                        handler.onTextDelta(assistantId, it)
+                    }
+                    "tool.completed" -> {
+                        val name = event.payload.runsString("tool")
+                            ?: event.payload.runsString("tool_name")
+                        val callId = event.payload.runsString("call_id")
+                            ?: event.payload.runsString("tool_call_id") ?: seq?.toString()
+                        if (name != null && callId != null) {
+                            handler.onToolCallStart(assistantId, callId, name, runId = runId)
+                            handler.onToolCallComplete(
+                                assistantId, callId, event.payload.runsString("result_preview"),
+                            )
+                        }
+                    }
+                    "run.completed", "run.failed", "run.cancelled" -> return@firstOrNull true
+                }
+                false
+            }
+        if (terminal == null) return client.poll(runId).getOrNull()
+        if (terminal.type == "run.completed" && !receivedText) {
+            terminal.payload.runsString("output")?.let { handler.onTextDelta(assistantId, it) }
+        }
+        return RunStatus(
+            state = terminal.type.removePrefix("run."),
+            errorCode = terminal.payload.runsString("error_code")
+                ?: terminal.payload.runsString("errorCode")
+                ?: terminal.payload.runsString("error"),
+            lastStep = null,
+            elapsedMs = null,
+        )
+    }
+
+    private fun JsonObject.runsString(key: String): String? = (get(key) as? JsonPrimitive)?.contentOrNull
+
+    private fun requestRunsStop(turn: RunsTurn) {
+        turn.stopRequested = true
+        val runId = turn.runId ?: return
+        viewModelScope.launch {
+            val result = turn.client.stop(runId)
+            if (result.isFailure && activeRunsTurn === turn) {
+                turn.stopRequested = false
+                _transientNotice.tryEmit("Could not stop the run. Try again.")
+            }
+        }
+    }
+
     /** Adapt an SSE [EventSource] to the transport-agnostic turn handle. */
     private fun EventSource.asTurnHandle(): ActiveTurnHandle =
         ActiveTurnHandle { this.cancel() }
@@ -11211,6 +11448,10 @@ class ChatViewModel : ViewModel() {
     }
 
     fun cancelStream() {
+        activeRunsTurn?.let { turn ->
+            if (!turn.stopRequested) requestRunsStop(turn)
+            return
+        }
         intentionallyCancelled = true
         if (activeStream != null) {
             subagentActivityController.interrupt()
@@ -11259,6 +11500,23 @@ class ChatViewModel : ViewModel() {
     }
 
     fun retryLastMessage() {
+        val handler = chatHandler
+        val failure = _chatFailure.value
+        val prompt = failedRunsPrompt?.takeIf { it.first == failure?.turnId }?.second
+        if (handler != null && failure != null && prompt != null &&
+            prompt.contextKey == activeProfileContextKey &&
+            prompt.visibleSessionId == handler.currentSessionId.value
+        ) {
+            if (activeStream != null || streamRecovery != null || handler.isStreaming.value) return
+            supervisedMessageBlockReason(supervisedModePolicy, prompt.text)?.let { reason ->
+                handler.addSystemNotice(reason)
+                return
+            }
+            dismissChatFailure()
+            handler.removeMessage(failure.turnId)
+            startRunsTurn(apiClient, handler, failure.turnId, prompt)
+            return
+        }
         val lastMsg = chatHandler?.lastSentMessage?.value ?: return
         sendMessage(lastMsg)
     }

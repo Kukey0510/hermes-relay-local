@@ -16,6 +16,24 @@ import org.junit.Test
 class ChatInputPreferencesTest {
 
     @Test
+    fun `chat uses runs only when the switch is on and the prompt supports runs`() {
+        assertEquals(false, useRunsChatTransport(runsEnabled = false, requiresLegacyRoute = false))
+        assertEquals(true, useRunsChatTransport(runsEnabled = true, requiresLegacyRoute = false))
+        assertEquals(false, useRunsChatTransport(runsEnabled = true, requiresLegacyRoute = true))
+    }
+
+    @Test
+    fun `runs chat defaults off and the switch persists in the shared store`() = runTest {
+        val store = InMemoryChatInputDataStore()
+        val repository = ChatInputPreferencesRepository(store)
+        assertEquals(false, repository.chatTransportRuns.first())
+        repository.setChatTransportRuns(true)
+        assertEquals(true, ChatInputPreferencesRepository(store).chatTransportRuns.first())
+        repository.setChatTransportRuns(false)
+        assertEquals(false, repository.chatTransportRuns.first())
+    }
+
+    @Test
     fun `busy action defaults to correction and is shared after repository recreation`() = runTest {
         val store = InMemoryChatInputDataStore()
         val repository = ChatInputPreferencesRepository(store)

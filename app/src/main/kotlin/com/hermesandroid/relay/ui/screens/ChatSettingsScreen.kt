@@ -904,6 +904,30 @@ fun ChatSettingsScreen(
 
                     HorizontalDivider()
 
+                    val chatTransportRuns by connectionViewModel.chatTransportRuns.collectAsState()
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.chat_settings_runs_transport),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Text(
+                                text = stringResource(R.string.chat_settings_runs_transport_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = chatTransportRuns,
+                            onCheckedChange = connectionViewModel::setChatTransportRuns,
+                        )
+                    }
+
+                    HorizontalDivider()
+
                     // Streaming endpoint selector
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(

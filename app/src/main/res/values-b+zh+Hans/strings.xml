@@ -820,6 +820,8 @@
     <string name="chat_settings_show_system_messages">显示系统消息</string>
     <string name="chat_settings_debug">调试</string>
     <string name="chat_settings_show_system_messages_desc">显示服务器隐藏的 \"[System: …]\" 标记（模型/人格更改）。关闭则与桌面/TUI 一致。</string>
+    <string name="chat_settings_runs_transport">聊天使用 /v1/runs</string>
+    <string name="chat_settings_runs_transport_desc">通过 Runs API 发送文本消息。文件附件和智能体话题继续使用现有通道。</string>
     <string name="chat_settings_streaming_endpoint">流式端点</string>
     <string name="chat_settings_streaming_endpoint_auto_prefix">自动：标准连接使用网关；仅 API 连接使用直接 API。当前使用：</string>
     <string name="chat_settings_gateway_suffix">（通过仪表盘 WebSocket 实时思考）</string>

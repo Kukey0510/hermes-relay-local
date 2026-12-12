@@ -168,6 +168,7 @@ internal class HermesRuntimeBinder(
         val chat = runtime.chatViewModel
         val voice = runtime.voiceViewModel
 
+        chat.setRunsChatEnabledProvider { connection.chatTransportRuns.value }
         chat.initialize(connection.chatApiClient.value, connection.chatHandler)
         chat.initializeMedia(
             context = application,

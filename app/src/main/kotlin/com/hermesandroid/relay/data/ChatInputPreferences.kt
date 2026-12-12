@@ -42,6 +42,9 @@ fun canCorrectBusyMessage(
 ): Boolean = steerable && !hasAttachments && !hasPendingInput &&
     status?.contains("compact", ignoreCase = true) != true && !text.trimStart().startsWith("/")
 
+internal fun useRunsChatTransport(runsEnabled: Boolean, requiresLegacyRoute: Boolean): Boolean =
+    runsEnabled && !requiresLegacyRoute
+
 /** Device-level chat input preferences shared by every Hermes profile. */
 class ChatInputPreferencesRepository(
     private val dataStore: DataStore<Preferences>,
@@ -49,6 +52,7 @@ class ChatInputPreferencesRepository(
     constructor(context: Context) : this(context.relayDataStore)
 
     companion object {
+        internal val KEY_CHAT_TRANSPORT_RUNS = booleanPreferencesKey("chat_transport_runs")
         internal val KEY_BUSY_MESSAGE_ACTION = stringPreferencesKey("busy_message_action")
         internal val KEY_PHYSICAL_KEYBOARD_ENTER =
             stringPreferencesKey("physical_keyboard_enter_behavior")
@@ -65,6 +69,14 @@ class ChatInputPreferencesRepository(
             )
         }
         .distinctUntilChanged()
+
+    val chatTransportRuns: Flow<Boolean> = dataStore.data
+        .map { it[KEY_CHAT_TRANSPORT_RUNS] ?: false }
+        .distinctUntilChanged()
+
+    suspend fun setChatTransportRuns(enabled: Boolean) {
+        dataStore.edit { it[KEY_CHAT_TRANSPORT_RUNS] = enabled }
+    }
 
     val busyMessageAction: Flow<BusyMessageAction> = dataStore.data
         .map { BusyMessageAction.fromStoredValue(it[KEY_BUSY_MESSAGE_ACTION]) }

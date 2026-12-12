@@ -3,6 +3,7 @@ package com.hermesandroid.relay.network.upstream
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import com.hermesandroid.relay.data.runs.RunsChatClient
 import com.hermesandroid.relay.data.AgentDisplay
 import com.hermesandroid.relay.data.AppAnalytics
 import com.hermesandroid.relay.network.shutdownOffMainThread
@@ -497,6 +498,23 @@ class HermesApiClient(
         .build()
 
     private val sseFactory = EventSources.createFactory(client)
+
+    internal fun runsChatClient(clientMsgId: String): RunsChatClient {
+        val runsHttpClient = client.newBuilder().addInterceptor { chain ->
+            val request = chain.request()
+            val runsAdmission = request.method == "POST" &&
+                request.url.encodedPath.endsWith("/v1/runs")
+            chain.proceed(
+                if (runsAdmission) request.newBuilder().header("Idempotency-Key", clientMsgId).build()
+                else request,
+            )
+        }.build()
+        return RunsChatClient(
+            baseUrl = baseUrl,
+            tokenProvider = { apiCredential.getOrThrow().takeIf { it.isNotEmpty() } },
+            client = runsHttpClient,
+        )
+    }
 
     // --- Panel reads ---
 

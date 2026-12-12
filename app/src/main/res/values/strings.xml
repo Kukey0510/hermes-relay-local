@@ -906,6 +906,8 @@
     <string name="chat_settings_show_system_messages">Show system messages</string>
     <string name="chat_settings_debug">Debug</string>
     <string name="chat_settings_show_system_messages_desc">Show the server\'s hidden \"[System: …]\" markers (model / personality changes). Off matches the desktop/TUI.</string>
+    <string name="chat_settings_runs_transport">Use /v1/runs for chat</string>
+    <string name="chat_settings_runs_transport_desc">Send text messages through the Runs API. File attachments and agent threads use the existing route.</string>
     <string name="chat_settings_streaming_endpoint">Streaming endpoint</string>
     <string name="chat_settings_streaming_endpoint_auto_prefix">Auto: standard connections use Gateway; API-only connections use Direct API. Currently using: </string>
     <string name="chat_settings_gateway_suffix"> (live thinking via the dashboard WebSocket)</string>

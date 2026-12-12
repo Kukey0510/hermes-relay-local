@@ -3205,6 +3205,13 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    val chatTransportRuns = chatInputPreferencesRepository.chatTransportRuns
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun setChatTransportRuns(enabled: Boolean) {
+        viewModelScope.launch { chatInputPreferencesRepository.setChatTransportRuns(enabled) }
+    }
+
     val busyMessageAction = chatInputPreferencesRepository.busyMessageAction
         .stateIn(viewModelScope, SharingStarted.Eagerly, BusyMessageAction.CorrectNow)
 
