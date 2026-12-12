@@ -1,0 +1,73 @@
+package com.hermesandroid.relay.widget
+
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.hermesandroid.relay.R
+import com.hermesandroid.relay.data.Connection
+import com.hermesandroid.relay.network.upstream.PanelIdea
+import com.hermesandroid.relay.network.upstream.PanelQuota
+import com.hermesandroid.relay.network.upstream.ProjectMemo
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
+
+internal enum class PanelView(val label: Int, val emptyLabel: Int) {
+    QUOTA(R.string.widget_panel_quota, R.string.widget_panel_quota_empty),
+    IDEAS(R.string.widget_panel_ideas, R.string.widget_panel_ideas_empty),
+    MEMOS(R.string.widget_panel_memos, R.string.widget_panel_memos_empty);
+
+    val cacheKey get() = stringPreferencesKey("cache_$name")
+    val failedKey get() = booleanPreferencesKey("failed_$name")
+
+    companion object {
+        val selectedKey = stringPreferencesKey("selected_view")
+
+        fun fromName(name: String?): PanelView? = entries.firstOrNull { it.name == name }
+    }
+}
+
+@Serializable
+internal data class PanelWidgetCache(
+    val connectionId: String,
+    val baseUrl: String,
+    val fetchedAt: Long = 0L,
+    val titles: List<String> = emptyList(),
+    val quota: WidgetQuota? = null,
+) {
+    fun belongsTo(connection: Connection?): Boolean =
+        connection != null && connection.id == connectionId && connection.apiServerUrl == baseUrl
+
+    companion object {
+        fun decode(raw: String?): PanelWidgetCache? =
+            raw?.let { runCatching { Json.decodeFromString<PanelWidgetCache>(it) }.getOrNull() }
+    }
+}
+
+@Serializable
+internal data class WidgetQuota(val ocgMonthly: Int, val codexWeekly: Int)
+
+internal fun PanelQuota.widgetQuota(): WidgetQuota = WidgetQuota(
+    ocgMonthly = requireNotNull(ocg.monthly).remainingPercent,
+    codexWeekly = requireNotNull(codex.weekly).remainingPercent,
+)
+
+private val numberedId = Regex("^(.*?)([0-9]+)$")
+
+internal fun List<PanelIdea>.widgetIdeaTitles(): List<String> =
+    sortedWith(compareByDescending<PanelIdea> {
+        numberedId.matchEntire(it.id.content)?.groupValues?.get(1) ?: it.id.content
+    }.thenByDescending {
+        numberedId.matchEntire(it.id.content)?.groupValues?.get(2)?.toLongOrNull()
+    }.thenByDescending { it.id.content })
+        .take(3)
+        .map { it.title }
+
+internal fun List<ProjectMemo>.widgetTodoTitles(): List<String> =
+    filter { it.type == "todo" && !it.done }
+        .sortedWith(
+            compareBy<ProjectMemo> { it.dueAt == null }
+                .thenBy { it.dueAt }
+                .thenByDescending { it.updatedAt },
+        )
+        .take(3)
+        .map { it.title }

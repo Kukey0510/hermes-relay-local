@@ -4825,4 +4825,19 @@
     <string name="drawer_session_tags_refresh">Refresh session tags</string>
     <string name="drawer_session_tags_load_failed">Could not load session tags</string>
     <string name="drawer_session_tags_empty">No session tags</string>
+    <!-- Home-screen panel widget -->
+    <string name="widget_panel_name">Hermes Panel</string>
+    <string name="widget_panel_quota">Quota</string>
+    <string name="widget_panel_ideas">Ideas</string>
+    <string name="widget_panel_memos">Memos</string>
+    <string name="widget_panel_refresh">Refresh</string>
+    <string name="widget_panel_loading">Loading…</string>
+    <string name="widget_panel_unavailable">Unable to fetch</string>
+    <string name="widget_panel_last_success">Last: %1$s</string>
+    <string name="widget_panel_never_updated">No successful update yet</string>
+    <string name="widget_panel_quota_empty">No quota data</string>
+    <string name="widget_panel_ideas_empty">No ideas yet</string>
+    <string name="widget_panel_memos_empty">No pending to-dos</string>
+    <string name="widget_panel_ocg_month">OCG month · %1$d%% left</string>
+    <string name="widget_panel_codex_week">Codex week · %1$d%% left</string>
 </resources>
