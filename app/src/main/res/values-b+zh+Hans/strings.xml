@@ -4690,4 +4690,19 @@
     <string name="drawer_session_tags_refresh">刷新会话标签</string>
     <string name="drawer_session_tags_load_failed">加载会话标签失败</string>
     <string name="drawer_session_tags_empty">没有会话标签</string>
+    <!-- Home-screen panel widget -->
+    <string name="widget_panel_name">Hermes 面板</string>
+    <string name="widget_panel_quota">额度</string>
+    <string name="widget_panel_ideas">想法</string>
+    <string name="widget_panel_memos">备忘</string>
+    <string name="widget_panel_refresh">刷新</string>
+    <string name="widget_panel_loading">正在获取…</string>
+    <string name="widget_panel_unavailable">无法获取</string>
+    <string name="widget_panel_last_success">上次成功：%1$s</string>
+    <string name="widget_panel_never_updated">尚无成功记录</string>
+    <string name="widget_panel_quota_empty">暂无额度数据</string>
+    <string name="widget_panel_ideas_empty">暂无想法</string>
+    <string name="widget_panel_memos_empty">暂无未完成待办</string>
+    <string name="widget_panel_ocg_month">OCG 本月剩余 %1$d%%</string>
+    <string name="widget_panel_codex_week">Codex 本周剩余 %1$d%%</string>
 </resources>

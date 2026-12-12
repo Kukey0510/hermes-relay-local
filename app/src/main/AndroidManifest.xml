@@ -152,6 +152,21 @@
             </intent-filter>
         </receiver>
 
+        <receiver
+            android:name=".widget.PanelWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_panel_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/panel_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.PanelWidgetRefreshReceiver"
+            android:exported="false" />
         <!-- Protects user-started active turns automatically; the optional
              "Persistent connection" setting extends the same foreground
              protection to idle/background connectivity (and relay-paired

@@ -20,6 +20,7 @@ appcompat = "1.8.0"
 core-ktx = "1.19.1"
 exifinterface = "1.4.2"
 datastore = "1.2.1"
+glance = "1.2.0"
 splashscreen = "1.2.0"
 markdown-renderer = "0.45.0"
 coil = "3.6.3"
@@ -115,6 +116,9 @@ security-crypto = { group = "androidx.security", name = "security-crypto", versi
 # console flags as an Android-15 / SDK-35 crash risk on API < 35. 1.16.0 replaces
 # them and keeps the AndroidKeysetManager/AEAD API EncryptedSharedPreferences uses.
 tink-android = { group = "com.google.crypto.tink", name = "tink-android", version.ref = "tink-android" }
+
+# App widgets
+glance-appwidget = { group = "androidx.glance", name = "glance-appwidget", version.ref = "glance" }
 
 # DataStore
 datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }

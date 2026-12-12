@@ -9,12 +9,14 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -90,13 +92,6 @@ class ConnectionStore private constructor(
         dataStore: DataStore<Preferences>,
         scope: CoroutineScope,
     ) : this(dataStore = dataStore, context = null, scope = scope)
-
-    private val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-    }
-
-    private val connectionListSerializer = ListSerializer(Connection.serializer())
 
     private val writeMutex = Mutex()
 
@@ -538,17 +533,6 @@ class ConnectionStore private constructor(
     private fun encodeConnections(list: List<Connection>): String =
         json.encodeToString(connectionListSerializer, list)
 
-    private fun decodeConnections(raw: String?): List<Connection> {
-        if (raw.isNullOrBlank()) return emptyList()
-        return try {
-            json.decodeFromString(connectionListSerializer, raw)
-                .map { it.withDashboardDefaults() }
-        } catch (e: Exception) {
-            Log.w(TAG, "decodeConnections failed, returning empty list: ${e.message}")
-            emptyList()
-        }
-    }
-
     companion object {
         private const val TAG = "ConnectionStore"
 
@@ -560,6 +544,35 @@ class ConnectionStore private constructor(
         // the rename, then wiped. See the init block above.
         private val KEY_LEGACY_PROFILES = stringPreferencesKey("profiles_v1")
         private val KEY_LEGACY_ACTIVE_PROFILE_ID = stringPreferencesKey("active_profile_id")
+
+        /** A read-only snapshot for entry points that run without the app UI. */
+        internal fun persistedActiveConnection(context: Context): Flow<Connection?> =
+            context.relayDataStore.data.map { prefs ->
+                val current = prefs[KEY_CONNECTIONS]
+                val connections = decodeConnections(current ?: prefs[KEY_LEGACY_PROFILES])
+                val activeId = prefs[KEY_ACTIVE_CONNECTION_ID]
+                    ?: prefs[KEY_LEGACY_ACTIVE_PROFILE_ID].takeIf { current == null }
+                connections.firstOrNull { it.id == activeId }
+                    ?: connections.firstOrNull { it.id == prefs[KEY_STARTUP_CONNECTION_ID] }
+            }
+
+        private val json = Json {
+            ignoreUnknownKeys = true
+            encodeDefaults = true
+        }
+
+        private val connectionListSerializer = ListSerializer(Connection.serializer())
+
+        private fun decodeConnections(raw: String?): List<Connection> {
+            if (raw.isNullOrBlank()) return emptyList()
+            return try {
+                json.decodeFromString(connectionListSerializer, raw)
+                    .map { it.withDashboardDefaults() }
+            } catch (e: Exception) {
+                Log.w(TAG, "decodeConnections failed, returning empty list: ${e.message}")
+                emptyList()
+            }
+        }
 
         // Match the defaults used by ConnectionViewModel so a seeded connection
         // from migrateLegacyConnectionIfNeeded() resolves to the same endpoints
