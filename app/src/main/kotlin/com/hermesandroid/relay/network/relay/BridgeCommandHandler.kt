@@ -27,6 +27,7 @@ import com.hermesandroid.relay.network.relay.ChannelMultiplexer
 import com.hermesandroid.relay.network.relay.RelayHttpClient
 import com.hermesandroid.relay.network.relay.models.Envelope
 import com.hermesandroid.relay.network.shared.LocalDispatchResult
+import com.hermesandroid.relay.script.runtime.scriptRunResultJson
 import com.hermesandroid.relay.util.MediaCacheWriter
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
@@ -837,20 +838,7 @@ class BridgeCommandHandler(
                 "script_not_found" -> 404
                 else -> 400
             }
-            return respond(requestId, status, buildJsonObject {
-                put("accepted", result.success)
-                put("runId", result.runId)
-                result.errorCode?.let { put("error_code", it); put("error", it) }
-                put("logs", buildJsonArray {
-                    result.logs.forEach { log -> add(buildJsonObject {
-                        put("step_index", log.stepIndex); put("op", log.op)
-                        put("success", log.success); put("attempts", log.attempts)
-                        put("message", log.message)
-                        log.loopDepth?.let { put("loopDepth", it) }
-                        log.iteration?.let { put("iteration", it) }
-                    }) }
-                })
-            })
+            return respond(requestId, status, scriptRunResultJson(result))
         }
         if (normalizedPath == "/script/flush-events") {
             // Block 24: server-side manual re-pull of events the phone could not deliver.

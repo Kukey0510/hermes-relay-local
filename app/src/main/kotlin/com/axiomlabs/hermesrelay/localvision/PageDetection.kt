@@ -1,8 +1,13 @@
 package com.axiomlabs.hermesrelay.localvision
 
+import java.time.LocalDate
+
 data class PageSpec(val pages: Map<String, Page>)
 
-data class Page(val checks: List<PageCheck>, val need: Int = 0)
+data class Page(val checks: List<PageCheck>, val need: Int = 0, val expiresAt: String? = null)
+
+internal fun isPageExpired(expiresAt: String?, todayIso: String): Boolean =
+    !expiresAt.isNullOrEmpty() && expiresAt < todayIso
 
 sealed interface PageCheck
 
@@ -24,7 +29,10 @@ class PageDetector(
     private val loader: TemplateLoader,
     private val templateCache: MutableMap<String, GrayImage> = mutableMapOf(),
 ) {
-    fun detect(img: RgbImage, only: Set<String> = emptySet()): String = try {
+    fun detect(img: RgbImage, only: Set<String> = emptySet()): String =
+        detectMatch(img, only)?.key ?: "other"
+
+    internal fun detectMatch(img: RgbImage, only: Set<String>): Map.Entry<String, Page>? = try {
         val gray by lazy { Grayscale.fromRgb(img) }
         spec.pages.entries.firstOrNull { (key, page) ->
             if (only.isNotEmpty() && key !in only) return@firstOrNull false
@@ -46,13 +54,15 @@ class PageDetector(
                 if (hits + page.checks.size - index - 1 < need) return@firstOrNull false
             }
             hits >= need
-        }?.key ?: "other"
+        }
     } catch (_: Exception) {
-        "other"
+        null
     }
 }
 
 object PageSpecParser {
+    private val expiryFormat = Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
     fun parse(json: String): PageSpec {
         try {
             val root = JsonParser(json).parse() as? Map<*, *> ?: invalid()
@@ -62,8 +72,17 @@ object PageSpecParser {
                 val id = rawId as? String ?: invalid()
                 val pageObject = rawPage as? Map<*, *> ?: invalid()
                 val rawChecks = pageObject["checks"] as? List<*> ?: invalid()
-                pages[id] = Page(rawChecks.map { parseCheck(it as? Map<*, *> ?: invalid()) },
-                    if ("need" in pageObject) number(pageObject["need"]).toInt() else 0)
+                val expiresAt = if ("expires_at" in pageObject) {
+                    val value = pageObject["expires_at"] as? String ?: invalid()
+                    if (!expiryFormat.matches(value)) invalid()
+                    LocalDate.parse(value)
+                    value
+                } else null
+                pages[id] = Page(
+                    checks = rawChecks.map { parseCheck(it as? Map<*, *> ?: invalid()) },
+                    need = if ("need" in pageObject) number(pageObject["need"]).toInt() else 0,
+                    expiresAt = expiresAt,
+                )
             }
             return PageSpec(pages)
         } catch (error: IllegalArgumentException) {

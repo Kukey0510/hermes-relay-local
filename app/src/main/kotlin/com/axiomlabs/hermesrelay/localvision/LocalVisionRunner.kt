@@ -11,6 +11,7 @@ data class LocalVisionResult(
     val elapsedMs: Double,
     val source: String = "assets",
     val spec: String = "assets",
+    internal val expiresAt: String? = null,
 )
 
 /** Android asset adapter for the platform-independent local page detector. */
@@ -58,14 +59,14 @@ class LocalVisionRunner(
     fun detect(image: RgbImage, only: Set<String> = emptySet()): LocalVisionResult {
         val started = SystemClock.elapsedRealtimeNanos()
         val state = detectorState
-        val page = runCatching { state?.detector?.detect(image, only) ?: "other" }.getOrDefault("other")
+        val match = runCatching { state?.detector?.detectMatch(image, only) }.getOrNull()
         val elapsedMs = (SystemClock.elapsedRealtimeNanos() - started) / 1_000_000.0
         val source = when {
             state == null -> if (hotReloadDir != null) "assets_fallback" else "assets"
             state.usedTemplateFallback.get() -> "assets_fallback"
             else -> state.source
         }
-        return LocalVisionResult(page, elapsedMs, source, state?.spec ?: "assets")
+        return LocalVisionResult(match?.key ?: "other", elapsedMs, source, state?.spec ?: "assets", match?.value?.expiresAt)
     }
 }
 

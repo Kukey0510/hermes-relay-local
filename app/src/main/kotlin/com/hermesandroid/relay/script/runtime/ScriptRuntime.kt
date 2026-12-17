@@ -6,10 +6,11 @@ import android.graphics.Bitmap
 import android.accessibilityservice.AccessibilityService
 import com.axiomlabs.hermesrelay.localvision.FrameArchive
 import com.axiomlabs.hermesrelay.localvision.Grayscale
-import com.axiomlabs.hermesrelay.localvision.isValidLocalVisionGame
 import com.axiomlabs.hermesrelay.localvision.LocalVisionTemplateLoader
 import com.axiomlabs.hermesrelay.localvision.Rect
 import com.axiomlabs.hermesrelay.localvision.TemplateMatcher
+import com.axiomlabs.hermesrelay.localvision.isPageExpired
+import com.axiomlabs.hermesrelay.localvision.isValidLocalVisionGame
 import com.hermesandroid.relay.accessibility.HermesAccessibilityService
 import com.hermesandroid.relay.accessibility.ScreenCapture
 import com.hermesandroid.relay.bridge.BridgeRunTracker
@@ -22,6 +23,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 import java.util.UUID
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -109,6 +111,7 @@ object ScriptRuntime {
         val startedAt: Long = System.nanoTime(),
         val finishedAt: Long? = null,
         val logs: List<ScriptRunLog> = emptyList(),
+        val expiredPages: List<String> = emptyList(),
     ) {
         val elapsedMs: Long get() = ((finishedAt ?: System.nanoTime()) - startedAt) / 1_000_000
 
@@ -187,20 +190,22 @@ object ScriptRuntime {
     private suspend fun runReserved(context: Context, screenCapture: ScreenCapture?, scriptId: String,
         runId: String): ScriptRunResult {
         var errorCode: String? = "run_exception"
+        val expiredPages = linkedSetOf<String>()
         try {
             // CI-UNVERIFIED: no recorder window or injected recorder action may overlap script execution.
             // Reservation already makes all new recorder commands return script_running.
             withContext(Dispatchers.Main.immediate) {
                 HermesAccessibilityService.instance?.prepareRecorderForScript()
             }
-            val result = executeRun(context, screenCapture, scriptId, runId).copy(runId = runId)
+            val result = executeRun(context, screenCapture, scriptId, runId, expiredPages).copy(runId = runId)
             errorCode = result.errorCode
             return result
         } catch (cancel: kotlinx.coroutines.CancellationException) {
             errorCode = "cancelled"
             throw cancel
         } catch (_: Exception) {
-            return ScriptRunResult(runId = runId, success = false, errorCode = errorCode)
+            return ScriptRunResult(runId = runId, success = false, errorCode = errorCode,
+                expiredPages = expiredPages.toList())
         } finally {
             synchronized(this) {
                 history[runId]?.let {
@@ -210,7 +215,7 @@ object ScriptRuntime {
                             errorCode.isNullOrEmpty() -> "done"
                             else -> "failed"
                         },
-                        errorCode = errorCode, finishedAt = System.nanoTime(),
+                        errorCode = errorCode, finishedAt = System.nanoTime(), expiredPages = expiredPages.toList(),
                     )
                 }
                 activeRunId = null
@@ -235,7 +240,7 @@ object ScriptRuntime {
     }
 
     private suspend fun executeRun(context: Context, screenCapture: ScreenCapture?, scriptId: String,
-        runId: String): ScriptRunResult {
+        runId: String, expiredPages: MutableSet<String>): ScriptRunResult {
         val store = ScriptRunStore(context.filesDir)
         val startedAt = System.nanoTime()
         fun earlyFailure(code: String): ScriptRunResult {
@@ -244,7 +249,7 @@ object ScriptRuntime {
                 success = false, durationMs = (System.nanoTime() - startedAt) / 1_000_000,
                 errorCode = code, message = "errorCode=$code ",
             )) }
-            return ScriptRunResult(success = false, errorCode = code)
+            return ScriptRunResult(success = false, errorCode = code, expiredPages = expiredPages.toList())
         }
         runCatching { store.cleanupExpiredLogs() }
         val script = runCatching { load(context, scriptId) }.getOrElse {
@@ -279,6 +284,7 @@ object ScriptRuntime {
                     script = script,
                     access = AndroidAccess(context, screenCapture, service, script.game),
                     runId = runId,
+                    expiredPages = expiredPages,
                     resolveScript = { id ->
                         load(context, id) ?: if (missingScriptError(id) == "invalid_script")
                             error("invalid included script") else null
@@ -390,19 +396,35 @@ object ScriptRuntime {
         override var pageTimings: PageTimings? = null
             private set
 
+        private var expiredPageObserver: ((String) -> Unit)? = null
+
+        override fun observeExpiredPages(observer: ((String) -> Unit)?) {
+            expiredPageObserver = observer
+        }
+
+        private suspend fun detectPage(game: String?, only: List<String>): LocalVisionBridgeRoutes.Result {
+            val result = LocalVisionBridgeRoutes.handle(capture, context, buildJsonObject {
+                put("with_frame", false)
+                put("save_unknown", false)
+                game?.let { put("game", it) }
+                if (only.isNotEmpty()) put("only", buildJsonArray {
+                    only.forEach { add(JsonPrimitive(it)) }
+                })
+            })
+            val observer = expiredPageObserver
+            if (observer != null && result.expiresAt != null &&
+                isPageExpired(result.expiresAt, LocalDate.now().toString())) {
+                (result.payload["page"] as? JsonPrimitive)?.content?.let(observer)
+            }
+            return result
+        }
+
         override suspend fun probe(expect: String, timeoutMs: Long, game: String?, only: List<String>): Boolean {
             pageTimings = PageTimings()
             val deadline = android.os.SystemClock.elapsedRealtime() + timeoutMs.coerceAtLeast(0)
             do {
                 // save_unknown=false：probe 在超时前会轮询多次，每轮都存档会把手机构建目录刷爆
-                val result = LocalVisionBridgeRoutes.handle(capture, context, buildJsonObject {
-                    put("with_frame", false)
-                    put("save_unknown", false)
-                    game?.let { put("game", it) }
-                    if (only.isNotEmpty()) put("only", buildJsonArray {
-                        only.forEach { add(JsonPrimitive(it)) }
-                    })
-                })
+                val result = detectPage(game, only)
                 pageTimings = (pageTimings ?: PageTimings()) + PageTimings.fromPayload(result.payload)
                 // 非 200 时 payload 里的 page 是占位的 "other"，不能当真实判页结果
                 if (result.status == 200 &&
@@ -496,14 +518,7 @@ object ScriptRuntime {
         override suspend fun currentPage(game: String?, only: List<String>): String? {
             pageTimings = PageTimings()
             return runCatching {
-                val result = LocalVisionBridgeRoutes.handle(capture, context, buildJsonObject {
-                    put("with_frame", false)
-                    put("save_unknown", false)
-                    game?.let { put("game", it) }
-                    if (only.isNotEmpty()) put("only", buildJsonArray {
-                        only.forEach { add(JsonPrimitive(it)) }
-                    })
-                })
+                val result = detectPage(game, only)
                 pageTimings = PageTimings.fromPayload(result.payload)
                 (result.payload["page"] as? JsonPrimitive)?.content
             }.getOrNull()

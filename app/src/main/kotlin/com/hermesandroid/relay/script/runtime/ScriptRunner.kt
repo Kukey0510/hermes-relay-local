@@ -40,6 +40,8 @@ interface ScriptAccess {
     /** 立刻判一次当前页（不等待、不点屏）；判不出返回 null。脚本用 op "page" 调它。 */
     suspend fun currentPage(): String? = null
     suspend fun currentPage(game: String? = null, only: List<String> = emptyList()): String? = currentPage()
+    /** Observe expired page IDs from this run's detections, including intermediate probe samples. */
+    fun observeExpiredPages(observer: ((String) -> Unit)?) {}
     /** Timing of the last page/probe operation; null keeps legacy access implementations unchanged. */
     val pageTimings: PageTimings? get() = null
     suspend fun frameSample(): IntArray? = null
@@ -60,7 +62,8 @@ data class ScriptRunLog(val stepIndex: Int, val stepId: String?, val op: String,
     val success: Boolean, val attempts: Int, val message: String,
     val loopDepth: Int? = null, val iteration: Int? = null)
 data class ScriptRunResult(val runId: String = UUID.randomUUID().toString(), val success: Boolean,
-    val errorCode: String? = null, val logs: List<ScriptRunLog> = emptyList())
+    val errorCode: String? = null, val logs: List<ScriptRunLog> = emptyList(),
+    val expiredPages: List<String> = emptyList())
 
 data class PowerReading(val value: Int?, val confidence: Float = -1f)
 data class PowerRecognition(val cards: List<List<PowerReading>>, val durationMs: Long)
@@ -85,6 +88,7 @@ class ScriptRunner {
         onStep: suspend (ScriptRunLog, Long) -> Unit = { _, _ -> },
         resolveScript: (String) -> RuntimeScript? = { null },
         evidenceStore: ScriptRunStore? = null,
+        expiredPages: MutableSet<String> = linkedSetOf(),
         onPause: suspend (ScriptEvent) -> Unit = {},
     ): ScriptRunResult {
         if (!script.hasValidStartAt()) return ScriptRunResult(runId = runId, success = false, errorCode = "invalid_script")
@@ -99,6 +103,7 @@ class ScriptRunner {
             putAll(script.vars.mapValues { it.value.content })
         }
         try {
+            access.observeExpiredPages { expiredPages += it }
             runCatching { onRunStart() }
             var failure: String? = null
             for ((offset, step) in script.steps.drop(script.startAt).withIndex()) {
@@ -148,8 +153,16 @@ class ScriptRunner {
                 val saved = runCatching { access.saveSnapshot(tag) }.getOrDefault(false)
                 runCatching { evidenceStore?.appendFailureEvidence(script.id, runId, evidenceError, logs, tag, saved) }
             }
-            return ScriptRunResult(runId = runId, success = failure == null, errorCode = failure, logs = logs)
-        } finally { ScriptRunControl.endPause(); running.set(false) }
+            return ScriptRunResult(runId = runId, success = failure == null, errorCode = failure,
+                logs = logs, expiredPages = expiredPages.toList())
+        } finally {
+            try {
+                access.observeExpiredPages(null)
+            } finally {
+                ScriptRunControl.endPause()
+                running.set(false)
+            }
+        }
     }
 
     private suspend fun runOnFail(script: RuntimeScript, access: ScriptAccess, variables: RunVariables,

@@ -21,8 +21,18 @@ class ScriptMiscTest {
         assertEquals(Json.parseToJsonElement("""{
             "runId":"run","state":"done","errorCode":"step_failed","lastStep":7,"elapsed_ms":12,
             "logs":[{"stepIndex":7,"stepId":"id-7","op":"tap","success":true,"attempts":1,
-                "message":"step 7","loopDepth":2,"iteration":3}]
+                "message":"step 7","loopDepth":2,"iteration":3}],"expired_pages":[]
         }"""), scriptStatusJson("run", status))
+    }
+
+    @Test fun runResultSerializesExpiryAndPreservesExistingResponseFields() {
+        val result = ScriptRunResult("run", success = false, errorCode = "step_failed", logs = listOf(log(7)))
+        assertEquals(
+            """{"accepted":false,"runId":"run","error_code":"step_failed","error":"step_failed","logs":[{"step_index":7,"op":"tap","success":true,"attempts":1,"message":"step 7","loopDepth":2,"iteration":3}],"expired_pages":[]}""",
+            scriptRunResultJson(result).toString(),
+        )
+        val withExpiry = result.copy(expiredPages = listOf("event"))
+        assertEquals(listOf(JsonPrimitive("event")), scriptRunResultJson(withExpiry).getValue("expired_pages").jsonArray)
     }
 
     @Test fun statusJsonLimitsLogsToNewestTwoHundredInOrder() {
@@ -50,6 +60,7 @@ class ScriptMiscTest {
         val unknown = scriptStatusJson("absent", null)
         assertEquals(JsonPrimitive("unknown"), unknown["state"])
         assertTrue(unknown.getValue("logs").jsonArray.isEmpty())
+        assertTrue(unknown.getValue("expired_pages").jsonArray.isEmpty())
         val status = ScriptRuntime.RunStatus("run", logs = listOf(
             ScriptRunLog(0, null, "probe", false, 1, "miss")))
         val entry = scriptStatusJson("run", status).getValue("logs").jsonArray.single().jsonObject
@@ -74,6 +85,41 @@ class ScriptMiscTest {
         assertTrue(result.success)
         assertEquals(listOf("page=home as=page capture_ms=28 match_ms=202",
             "probe=home capture_ms=28 match_ms=202"), result.logs.map { it.message })
+        assertTrue(result.expiredPages.isEmpty())
+    }
+
+    @Test fun expiredPagesAccumulateAcrossStepsAndLoopIterationsForOneRun() = runTest {
+        val access = Access().apply {
+            page = "event"
+            expiredPageHits.addLast(listOf("event"))
+            expiredProbeHits.addLast(listOf("event", "reward"))
+            expiredProbeHits.addLast(listOf("reward", "shop"))
+        }
+        val runner = ScriptRunner()
+        val result = runner.run(script(ScriptStep.Page(),
+            ScriptStep.Loop(2, steps = listOf(ScriptStep.Probe("home")))), access)
+
+        assertTrue(result.success)
+        assertEquals(listOf("event", "reward", "shop"), result.expiredPages)
+        assertTrue(runner.run(script(ScriptStep.Page()), access).expiredPages.isEmpty())
+    }
+
+    @Test fun failedProbeRetainsDetectedExpiredPagesInFinalStatus() = runTest {
+        val access = Access().apply {
+            page = "event"
+            expiredPageHits.addLast(listOf("event"))
+            expiredProbeHits.addLast(listOf("event", "reward"))
+            probeHit = false
+        }
+        val result = ScriptRunner().run(script(ScriptStep.Page(), ScriptStep.Probe("home")), access)
+
+        assertFalse(result.success)
+        assertEquals("step_failed", result.errorCode)
+        assertEquals(listOf("event", "reward"), result.expiredPages)
+        val status = ScriptRuntime.RunStatus(result.runId, state = "failed", errorCode = result.errorCode,
+            expiredPages = result.expiredPages)
+        assertEquals(listOf(JsonPrimitive("event"), JsonPrimitive("reward")),
+            scriptStatusJson(result.runId, status).getValue("expired_pages").jsonArray)
     }
 
     @Test fun unknownPageAndFailedProbeStillLogTimings() = runTest {
@@ -206,15 +252,27 @@ class ScriptMiscTest {
         var page: String? = "home"
         var probeHit = true
         var tapHit = true
+        val expiredPageHits = ArrayDeque<List<String>>()
+        val expiredProbeHits = ArrayDeque<List<String>>()
+        private var expiredPageObserver: ((String) -> Unit)? = null
         override var pageTimings: PageTimings? = null
+        override fun observeExpiredPages(observer: ((String) -> Unit)?) {
+            expiredPageObserver = observer
+        }
         override fun foregroundPackage() = "game.pkg"
         override fun foregroundPackageFromWindows() = "game.pkg"
         override suspend fun frameSize(): Pair<Int, Int>? = null
         override suspend fun tap(x: Int, y: Int): Boolean { taps += x to y; return tapHit }
         override suspend fun tapText(text: String) = true
-        override suspend fun probe(expect: String, timeoutMs: Long) = probeHit
+        override suspend fun probe(expect: String, timeoutMs: Long): Boolean {
+            expiredProbeHits.removeFirstOrNull().orEmpty().forEach { expiredPageObserver?.invoke(it) }
+            return probeHit
+        }
         override suspend fun read(field: String): String? = null
-        override suspend fun currentPage() = page
+        override suspend fun currentPage(): String? {
+            expiredPageHits.removeFirstOrNull().orEmpty().forEach { expiredPageObserver?.invoke(it) }
+            return page
+        }
         override suspend fun waitMs(ms: Long) {}
     }
 }

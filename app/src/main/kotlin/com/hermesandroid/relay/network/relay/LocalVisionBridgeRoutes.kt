@@ -27,7 +27,7 @@ import kotlinx.serialization.json.putJsonObject
 object LocalVisionBridgeRoutes {
     const val PATH: String = "/localvision"
 
-    data class Result(val status: Int, val payload: JsonObject)
+    data class Result(val status: Int, val payload: JsonObject, internal val expiresAt: String? = null)
 
     private data class RunnerKey(val directory: File, val game: String?)
 
@@ -140,7 +140,7 @@ object LocalVisionBridgeRoutes {
                     put("samples", buildJsonArray { frame.samples.forEach { add(JsonPrimitive(it)) } })
                 }
             }
-        })
+        }, expiresAt = detection?.expiresAt)
     }
 
     suspend fun handleRead(
