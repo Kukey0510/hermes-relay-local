@@ -4,12 +4,12 @@ import android.content.ClipData
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
@@ -27,7 +28,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -54,6 +55,7 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -89,7 +91,7 @@ internal fun InfoScreen(apiClient: () -> HermesApiClient?) {
         key(selected) {
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 when (selected) {
@@ -108,21 +110,12 @@ internal fun InfoScreen(apiClient: () -> HermesApiClient?) {
                             item {
                                 Text(
                                     stringResource(R.string.tab_info_idea_group, status, group.size),
-                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelLarge,
                                 )
                             }
                             items(group) { idea ->
-                                val artifact = idea.artifacts.firstOrNull()
-                                    ?.substringAfterLast('/')?.substringAfterLast('\\')
-                                ListItem(
-                                    modifier = Modifier.clickable(role = Role.Button) { openIdea = idea },
-                                    headlineContent = { Text(idea.title) },
-                                    supportingContent = if (artifact != null) {
-                                        { Text(artifact, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-                                    } else {
-                                        null
-                                    },
-                                )
+                                key(idea.id) { IdeaRow(idea) { openIdea = idea } }
                             }
                         }
                     }
@@ -144,17 +137,23 @@ internal fun InfoScreen(apiClient: () -> HermesApiClient?) {
         }
 
         Column(
-            Modifier.width(112.dp).fillMaxHeight().padding(horizontal = 4.dp, vertical = 8.dp),
+            modifier = Modifier.width(112.dp).fillMaxHeight()
+                .padding(end = 8.dp, top = 12.dp, bottom = 12.dp)
+                .clip(MaterialTheme.shapes.large)
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .padding(4.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(Modifier.selectableGroup()) {
+            Column(
+                modifier = Modifier.selectableGroup(),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 tabs.forEachIndexed { index, label ->
                     InfoTab(label, selected == index) { selected = index }
                 }
             }
-            Spacer(Modifier.weight(1f))
-            Button(
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+            IconButton(
+                modifier = Modifier.align(Alignment.End),
                 enabled = !loading,
                 onClick = {
                     if (!loading) {
@@ -174,9 +173,11 @@ internal fun InfoScreen(apiClient: () -> HermesApiClient?) {
                     }
                 },
             ) {
-                Text(
-                    stringResource(if (loading) R.string.tab_info_loading else R.string.tab_info_load_all),
-                    textAlign = TextAlign.Center,
+                Icon(
+                    Icons.Filled.Refresh,
+                    contentDescription = stringResource(
+                        if (loading) R.string.tab_info_loading else R.string.tab_info_refresh,
+                    ),
                 )
             }
         }
@@ -193,17 +194,78 @@ internal fun InfoScreen(apiClient: () -> HermesApiClient?) {
 private fun InfoTab(label: Int, selected: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Box(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .clip(MaterialTheme.shapes.medium)
-            .background(if (selected) colors.secondaryContainer else colors.surface)
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick),
+            .background(if (selected) colors.primaryContainer else colors.surfaceContainerHigh)
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             stringResource(label),
-            color = if (selected) colors.onSecondaryContainer else colors.onSurface,
+            color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
             style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun IdeaRow(idea: PanelIdea, onClick: () -> Unit) {
+    val status = idea.status.trim()
+    val title = idea.title.trim()
+    val summary = if (status.isNotEmpty() && title.substringBefore('·').trimEnd() == status) {
+        title.substringAfter('·', "").trimStart()
+    } else {
+        title
+    }
+    val artifactNames = remember(idea.artifacts) {
+        idea.artifacts.mapNotNull { path ->
+            path.substringAfterLast('/').substringAfterLast('\\').takeIf { it.isNotBlank() }
+        }.joinToString(" · ")
+    }
+
+    ListItem(
+        modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
+        headlineContent = {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (status.isNotEmpty()) PanelBadge(status, Modifier.widthIn(max = 80.dp))
+                Text(summary.ifBlank { idea.id.content }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        },
+        supportingContent = if (artifactNames.isNotEmpty()) {
+            {
+                Text(
+                    artifactNames,
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        } else {
+            null
+        },
+    )
+}
+
+@Composable
+private fun PanelBadge(label: String, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+    ) {
+        Text(
+            label,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -258,13 +320,24 @@ private fun TagHeader(tag: SessionTag, expanded: Boolean, onToggle: () -> Unit) 
             onClick = onToggle,
         ),
         headlineContent = {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(tag.name, Modifier.weight(2f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("· $count", maxLines = 1)
-                if (summary != null) {
-                    Text("· $summary", Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    tag.name,
+                    modifier = Modifier.weight(1f, fill = false),
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                PanelBadge(count)
             }
+        },
+        supportingContent = if (summary != null) {
+            { Text(summary, fontWeight = FontWeight.Normal, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        } else {
+            null
         },
         trailingContent = {
             Icon(if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null)

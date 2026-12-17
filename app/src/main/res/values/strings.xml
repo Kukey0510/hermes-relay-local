@@ -4707,9 +4707,8 @@
     <string name="project_reminder_channel">Memo reminders</string>
     <string name="project_reminder_due">Due reminder</string>
     <string name="project_reminder_permission">Allow notifications in Android settings to receive memo reminders.</string>
-    <string name="tab_info_load">Load data</string>
-    <string name="tab_info_load_all">Fetch all info manually</string>
-    <string name="tab_info_load_hint">Use the button on the right to fetch all info.</string>
+    <string name="tab_info_refresh">Refresh info</string>
+    <string name="tab_info_load_hint">Tap the refresh icon to load info.</string>
     <string name="tab_info_retry">Retry</string>
     <string name="tab_info_quota_empty">No quota data available.</string>
     <string name="tab_info_quota">Quota</string>

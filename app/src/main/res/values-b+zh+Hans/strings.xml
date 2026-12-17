@@ -4573,9 +4573,8 @@
     <string name="project_reminder_channel">备忘提醒</string>
     <string name="project_reminder_due">到期提醒</string>
     <string name="project_reminder_permission">请在 Android 设置中允许通知，以接收到期提醒。</string>
-    <string name="tab_info_load">加载数据</string>
-    <string name="tab_info_load_all">手动获取全部信息</string>
-    <string name="tab_info_load_hint">点击右侧按钮获取全部信息。</string>
+    <string name="tab_info_refresh">刷新信息</string>
+    <string name="tab_info_load_hint">点击刷新图标获取信息。</string>
     <string name="tab_info_retry">重试</string>
     <string name="tab_info_quota_empty">暂无额度数据。</string>
     <string name="tab_info_quota">额度</string>
