@@ -30,7 +30,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Tune
@@ -66,8 +65,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -83,7 +80,6 @@ import com.hermesandroid.relay.ui.theme.LocalBrand
 import com.hermesandroid.relay.ui.theme.accentColor
 import com.hermesandroid.relay.ui.theme.appearanceRoundedCornerShape
 import com.hermesandroid.relay.ui.theme.appearanceShapeScale
-import com.hermesandroid.relay.ui.theme.contrastRatio
 import com.hermesandroid.relay.ui.theme.normalizeAccentHex
 import com.hermesandroid.relay.ui.theme.toBrandPalette
 import com.hermesandroid.relay.ui.theme.toColorScheme
@@ -288,7 +284,7 @@ fun CustomThemeScreen(
                                 revertTarget = it
                             }
                         },
-                        enabled = draft?.normalized()?.let(::hasReadableCustomThemeContrast) == true && draft != saved,
+                        enabled = draft?.normalized()?.hasReadableLightColors() == true && draft != saved,
                         modifier = Modifier.weight(1f),
                     ) { Text(stringResource(R.string.custom_theme_save_changes)) }
                 }
@@ -398,7 +394,7 @@ fun CustomThemeScreen(
                     CustomThemeTab.STYLE -> StyleEditor()
                 }
 
-                val contrastPasses = hasReadableCustomThemeContrast(current)
+                val contrastPasses = current.hasReadableLightColors()
                 Surface(
                     shape = appearanceRoundedCornerShape(12.dp),
                     color = if (contrastPasses) {
@@ -430,10 +426,6 @@ fun CustomThemeScreen(
                     }
                 }
 
-                CustomModeControl(
-                    preset = current,
-                    onModeSelected = { draft = current.copy(mode = it) },
-                )
                 ShapeControl(
                     selected = AppearanceShape.fromId(current.shapeId),
                     onSelected = { draft = current.copy(shapeId = it.id) },
@@ -674,58 +666,6 @@ private fun StyleEditor() {
 }
 
 @Composable
-private fun CustomModeControl(
-    preset: CustomThemePreset,
-    onModeSelected: (String) -> Unit,
-) {
-    val selectedMode = if (preset.isDark) CustomThemePreset.MODE_DARK else CustomThemePreset.MODE_LIGHT
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(stringResource(R.string.custom_theme_mode), style = MaterialTheme.typography.titleSmall)
-        Row(
-            Modifier.fillMaxWidth().clip(appearanceRoundedCornerShape(12.dp))
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, appearanceRoundedCornerShape(12.dp)),
-        ) {
-            listOf("auto", CustomThemePreset.MODE_LIGHT, CustomThemePreset.MODE_DARK).forEach { mode ->
-                val selected = mode == selectedMode
-                val enabled = mode != "auto"
-                Row(
-                    modifier = Modifier.weight(1f).height(44.dp)
-                        .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-                        .alpha(if (enabled) 1f else 0.38f)
-                        .clickable(enabled = enabled) { onModeSelected(mode) }
-                        .then(
-                            Modifier.semantics(mergeDescendants = true) {
-                                if (!enabled) disabled()
-                            },
-                        ),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (selected) Icon(Icons.Filled.Check, null, Modifier.size(16.dp))
-                    if (selected) Spacer(Modifier.width(5.dp))
-                    if (!enabled) Icon(Icons.Filled.Lock, null, Modifier.size(14.dp))
-                    if (!enabled) Spacer(Modifier.width(5.dp))
-                    Text(
-                        stringResource(
-                            when (mode) {
-                                "auto" -> R.string.appearance_theme_auto
-                                CustomThemePreset.MODE_LIGHT -> R.string.appearance_theme_light
-                                else -> R.string.appearance_theme_dark
-                            },
-                        ),
-                    )
-                }
-            }
-        }
-        Text(
-            stringResource(R.string.custom_theme_mode_summary),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
 private fun ShapeControl(selected: AppearanceShape, onSelected: (AppearanceShape) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.appearance_shape), style = MaterialTheme.typography.titleSmall)
@@ -783,7 +723,6 @@ private fun customThemeFromBrand(
 ): CustomThemePreset = CustomThemePreset(
     id = UUID.randomUUID().toString(),
     name = name,
-    mode = if (brand.isDark) CustomThemePreset.MODE_DARK else CustomThemePreset.MODE_LIGHT,
     backgroundHex = brand.background.toHex(),
     surfaceHex = brand.navy2.toHex(),
     accentHex = brand.electric.toHex(),
@@ -797,9 +736,3 @@ private fun Color.toHex(): String = "#%02X%02X%02X".format(
     (green * 255).toInt().coerceIn(0, 255),
     (blue * 255).toInt().coerceIn(0, 255),
 )
-
-private fun hasReadableCustomThemeContrast(preset: CustomThemePreset): Boolean {
-    val palette = preset.normalized()?.toBrandPalette() ?: return false
-    return contrastRatio(palette.ink, palette.background) >= 4.5f &&
-        contrastRatio(palette.ink, palette.navy2) >= 4.5f
-}

@@ -79,7 +79,6 @@ import com.hermesandroid.relay.ui.components.InsecureConnectionAckDialog
 import com.hermesandroid.relay.ui.components.RelayInfoSheet
 import com.hermesandroid.relay.ui.components.sameGatewayRouteBase
 import com.hermesandroid.relay.ui.LocalSnackbarHost
-import com.hermesandroid.relay.ui.theme.LocalBrand
 import com.hermesandroid.relay.network.upstream.GatewayAvailability
 import com.hermesandroid.relay.viewmodel.ConnectionViewModel
 import com.hermesandroid.relay.viewmodel.RelayUiState
@@ -124,7 +123,6 @@ fun ConnectionDetailScreen(
     onNavigateToPairedDevices: () -> Unit,
 ) {
     val context = LocalContext.current
-    val isDarkTheme = LocalBrand.current.isDark
     val snackbarHost = LocalSnackbarHost.current
     val scope = rememberCoroutineScope()
     val routeResetFailed = stringResource(R.string.active_section_use_selected_route_failed)
@@ -343,7 +341,6 @@ fun ConnectionDetailScreen(
 
                     DetailTab.Advanced -> ActiveCardAdvancedSection(
                         connectionViewModel = connectionViewModel,
-                        isDarkTheme = isDarkTheme,
                         onPairRelay = { onRepair(connectionId) },
                         onInsecureAckRequested = { showInsecureAckDialog = true },
                     )

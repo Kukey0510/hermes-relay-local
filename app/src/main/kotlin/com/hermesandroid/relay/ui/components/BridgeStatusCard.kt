@@ -117,7 +117,7 @@ private fun StatusKeyValue(key: String, value: String) {
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFF1A1A2E)
+@Preview(showBackground = true, backgroundColor = 0xFFF6F4FB)
 @Composable
 private fun BridgeStatusCardPreviewConnected() {
     MaterialTheme {
@@ -135,7 +135,7 @@ private fun BridgeStatusCardPreviewConnected() {
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFF1A1A2E)
+@Preview(showBackground = true, backgroundColor = 0xFFF6F4FB)
 @Composable
 private fun BridgeStatusCardPreviewEmpty() {
     MaterialTheme {

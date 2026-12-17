@@ -39,10 +39,10 @@ class ClarifyBatchScreenshotTest {
     @get:Rule val compose = createComposeRule()
 
     @Test @Config(qualifiers = "w320dp-h568dp-xhdpi")
-    fun compactDark() = capture("compact-dark")
+    fun compactDefault() = capture("compact-default")
 
     @Test @Config(qualifiers = "w320dp-h568dp-xhdpi")
-    fun compactLightLargeText() = capture("compact-light-font-1_5", theme = "light", scale = 1.5f)
+    fun compactLightLargeText() = capture("compact-light-font-1_5", scale = 1.5f)
 
     @Test @Config(qualifiers = "w720dp-h360dp-xhdpi")
     fun landscape() = capture("landscape", width = 540)
@@ -63,7 +63,7 @@ class ClarifyBatchScreenshotTest {
     fun expiredPartial() = capture("expired-partial", answered = 1, expired = true)
 
     private fun capture(
-        name: String, theme: String = "dark", scale: Float = 1f, width: Int = 300,
+        name: String, scale: Float = 1f, width: Int = 300,
         answered: Int = 0, submitting: Boolean = false, expired: Boolean = false,
     ) {
         val options = listOf(
@@ -85,7 +85,7 @@ class ClarifyBatchScreenshotTest {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, scale)) {
-                HermesRelayTheme(themePreference = theme) {
+                HermesRelayTheme {
                     LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(10.dp)) {
                         item {
                             MessageBubble(

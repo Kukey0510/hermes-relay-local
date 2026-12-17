@@ -823,14 +823,3 @@ private fun OnboardingScreenPreview() {
         )
     }
 }
-
-@Preview(showSystemUi = true, uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES)
-@Composable
-private fun OnboardingScreenDarkPreview() {
-    HermesRelayTheme(themePreference = "dark") {
-        OnboardingScreen(
-            connectionViewModel = viewModel(),
-            onComplete = {},
-        )
-    }
-}

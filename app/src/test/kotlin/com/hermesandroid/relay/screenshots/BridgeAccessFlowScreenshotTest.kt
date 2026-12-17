@@ -48,7 +48,7 @@ class BridgeAccessFlowScreenshotTest {
             ),
         )
         compose.setContent {
-            HermesRelayTheme(themePreference = "dark") {
+            HermesRelayTheme {
                 Column(
                     modifier = Modifier.fillMaxSize().padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -91,7 +91,7 @@ class BridgeAccessFlowScreenshotTest {
     @Test
     fun setupPresetSheetRendersAtPhoneWidth() {
         compose.setContent {
-            HermesRelayTheme(themePreference = "dark") {
+            HermesRelayTheme {
                 BridgeAccessSetupSheet(
                     selected = BridgeAccessPreset.READ_ONLY,
                     onSelected = {},
@@ -106,7 +106,7 @@ class BridgeAccessFlowScreenshotTest {
     @Test
     fun timedAccessSheetShowsTruthfulPrerequisites() {
         compose.setContent {
-            HermesRelayTheme(themePreference = "dark") {
+            HermesRelayTheme {
                 BridgeTimedAccessSheet(
                     inspectEnabled = true,
                     controlEnabled = true,
@@ -133,7 +133,7 @@ class BridgeAccessFlowScreenshotTest {
     @Test
     fun unlimitedAccessSheetExplainsDedicatedDeviceRisk() {
         compose.setContent {
-            HermesRelayTheme(themePreference = "dark") {
+            HermesRelayTheme {
                 BridgeTimedAccessSheet(
                     inspectEnabled = true,
                     controlEnabled = true,

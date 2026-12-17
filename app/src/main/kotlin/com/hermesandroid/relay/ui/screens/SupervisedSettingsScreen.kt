@@ -4,7 +4,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -72,12 +71,8 @@ import com.hermesandroid.relay.data.SupervisedVisibilityPreset
 import com.hermesandroid.relay.ui.components.avatar.LocalAvailablePets
 import com.hermesandroid.relay.ui.components.avatar.SphereAvatar
 import com.hermesandroid.relay.ui.theme.AppThemes
-import com.hermesandroid.relay.ui.theme.ThemeMode
 import com.hermesandroid.relay.ui.theme.appearanceShapeScale
 import com.hermesandroid.relay.ui.mayEnableSupervisedMode
-import com.hermesandroid.relay.ui.theme.LocalBrand
-import com.hermesandroid.relay.ui.theme.appearanceRoundedCornerShape
-import com.hermesandroid.relay.ui.theme.gradientBorder
 import com.hermesandroid.relay.viewmodel.ConnectionViewModel
 import kotlinx.coroutines.launch
 
@@ -102,7 +97,6 @@ fun SupervisedSettingsScreen(
     val activeConnection by connectionViewModel.activeConnection.collectAsState()
     val effectiveProfile by connectionViewModel.effectiveDisplayProfile.collectAsState()
     val profileAlias by connectionViewModel.profileDisplayAlias.collectAsState()
-    val isDarkTheme = LocalBrand.current.isDark
     val parentAuthStore = remember(context) { SupervisedParentAuthStore(context) }
     val parentAuthStatus by produceState<SupervisedParentAuthStatus?>(
         initialValue = null,
@@ -165,7 +159,6 @@ fun SupervisedSettingsScreen(
                 agentName = agentName,
                 connectionLabel = activeConnection?.label,
                 policy = policy,
-                isDarkTheme = isDarkTheme,
             )
 
             SupervisedSectionLabel("Appearance")
@@ -174,7 +167,6 @@ fun SupervisedSettingsScreen(
                 title = "Appearance",
                 subtitle = "Supervised theme and approved agent look",
                 onClick = onNavigateToAppearance,
-                isDarkTheme = isDarkTheme,
             )
 
             SupervisedSectionLabel("Help")
@@ -183,7 +175,6 @@ fun SupervisedSettingsScreen(
                 title = "About Hermes Relay",
                 subtitle = "About this supervised client",
                 onClick = { showAbout = true },
-                isDarkTheme = isDarkTheme,
             )
 
             SupervisedSectionLabel("Parent")
@@ -192,7 +183,6 @@ fun SupervisedSettingsScreen(
                 title = "Parent access",
                 subtitle = "Unlock full settings with the app parent PIN or password",
                 onClick = ::requestParentAccess,
-                isDarkTheme = isDarkTheme,
             )
             authError?.let {
                 Text(
@@ -264,7 +254,6 @@ fun SupervisedAppearanceSettingsScreen(
     onPolicyChange: (SupervisedModePolicy) -> Unit,
     onBack: () -> Unit,
 ) {
-    val isDarkTheme = LocalBrand.current.isDark
     val appearanceShape by connectionViewModel.appearanceShape.collectAsState()
 
     Scaffold(
@@ -295,7 +284,7 @@ fun SupervisedAppearanceSettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            SupervisedCard(isDarkTheme) {
+            SupervisedCard {
                 SupervisedThemeControls(policy, onPolicyChange, appearanceShape)
             }
 
@@ -304,7 +293,7 @@ fun SupervisedAppearanceSettingsScreen(
                 policy.appearance.allowBackgroundChanges
             ) {
                 SupervisedSectionLabel("Agent look")
-                SupervisedCard(isDarkTheme) {
+                SupervisedCard {
                     SupervisedAgentLookControls(
                         connectionViewModel = connectionViewModel,
                         allowProfileIconChanges = policy.appearance.allowProfileIconChanges,
@@ -336,7 +325,6 @@ fun SupervisedControlsScreen(
     ) {
         parentAuthStore.statusFlow.collect { value = it }
     }
-    val isDarkTheme = LocalBrand.current.isDark
     val appearanceShape by connectionViewModel.appearanceShape.collectAsState()
     var showProfilePicker by remember { mutableStateOf(false) }
     var sessionActionsExpanded by remember { mutableStateOf(false) }
@@ -389,7 +377,7 @@ fun SupervisedControlsScreen(
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SupervisedCard(isDarkTheme) {
+            SupervisedCard {
                 SupervisedSwitchRow(
                     title = "Use supervised mode",
                     subtitle = when {
@@ -433,7 +421,6 @@ fun SupervisedControlsScreen(
                     title = "Return to supervised view",
                     subtitle = "Lock parent access and open the pinned agent chat",
                     onClick = onReturnToSupervisedView,
-                    isDarkTheme = isDarkTheme,
                 )
             }
 
@@ -449,7 +436,7 @@ fun SupervisedControlsScreen(
             )
 
             SupervisedSectionLabel("Supervised appearance")
-            SupervisedCard(isDarkTheme) {
+            SupervisedCard {
                 SupervisedThemeControls(policy, onPolicyChange, appearanceShape)
                 HorizontalDivider()
                 SupervisedSwitchRow(
@@ -489,7 +476,7 @@ fun SupervisedControlsScreen(
             }
 
             SupervisedSectionLabel("Parent-set agent look")
-            SupervisedCard(isDarkTheme) {
+            SupervisedCard {
                 Text(
                     "These controls remain available to the parent even when supervised-user changes are off.",
                     style = MaterialTheme.typography.bodySmall,
@@ -503,7 +490,7 @@ fun SupervisedControlsScreen(
             }
 
             SupervisedSectionLabel("Allowed features")
-            SupervisedCard(isDarkTheme) {
+            SupervisedCard {
                 SupervisedSwitchRow("Attachments", "Allow only the approved file types below", policy.capabilities.attachments) {
                     onPolicyChange(policy.copy(capabilities = policy.capabilities.copy(attachments = it)))
                 }
@@ -591,7 +578,7 @@ fun SupervisedControlsScreen(
             }
 
             SupervisedSectionLabel("Conversation actions")
-            SupervisedCard(isDarkTheme) {
+            SupervisedCard {
                 CapabilitySwitch("New chat", policy.capabilities.newChat) {
                     onPolicyChange(policy.copy(capabilities = policy.capabilities.copy(newChat = it)))
                 }
@@ -616,7 +603,7 @@ fun SupervisedControlsScreen(
             }
 
             SupervisedSectionLabel("Session options")
-            SupervisedCard(isDarkTheme) {
+            SupervisedCard {
                 val actions = policy.capabilities.sessionActions
                 SupervisedValueRow(
                     title = "History actions",
@@ -683,7 +670,7 @@ fun SupervisedControlsScreen(
             }
 
             SupervisedSectionLabel("What appears in chat")
-            SupervisedCard(isDarkTheme) {
+            SupervisedCard {
                 val presets = SupervisedVisibilityPreset.entries
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                     presets.forEachIndexed { index, preset ->
@@ -744,7 +731,7 @@ fun SupervisedControlsScreen(
             }
 
             SupervisedSectionLabel("Parent access")
-            SupervisedCard(isDarkTheme) {
+            SupervisedCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         Icons.Filled.Lock,
@@ -980,9 +967,8 @@ private fun SupervisedSummaryCard(
     agentName: String,
     connectionLabel: String?,
     policy: SupervisedModePolicy,
-    isDarkTheme: Boolean,
 ) {
-    SupervisedCard(isDarkTheme) {
+    SupervisedCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Column(Modifier.padding(start = 12.dp)) {
@@ -1009,16 +995,11 @@ private fun SupervisedSummaryCard(
 
 @Composable
 private fun SupervisedCard(
-    isDarkTheme: Boolean,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Card(
         modifier = Modifier
-            .fillMaxWidth()
-            .gradientBorder(
-                shape = appearanceRoundedCornerShape(12.dp),
-                isDarkTheme = isDarkTheme,
-            ),
+            .fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Column(
@@ -1045,15 +1026,10 @@ private fun SupervisedNavigationRow(
     title: String,
     subtitle: String,
     onClick: () -> Unit,
-    isDarkTheme: Boolean,
 ) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .gradientBorder(
-                shape = appearanceRoundedCornerShape(12.dp),
-                isDarkTheme = isDarkTheme,
-            )
             .clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
@@ -1185,13 +1161,8 @@ private fun SupervisedThemeControls(
     appearanceShapeId: String,
 ) {
     val selectedTheme = AppThemes.byId(policy.appearance.appThemeId)
-    val previewDark = selectedTheme.resolveDark(
-        policy.appearance.themePreference,
-        isSystemInDarkTheme(),
-    )
-
     AppearanceLivePreview(
-        palette = selectedTheme.paletteFor(previewDark),
+        palette = selectedTheme.palette,
         shapeScale = appearanceShapeScale(appearanceShapeId),
         restricted = true,
     )
@@ -1215,32 +1186,6 @@ private fun SupervisedThemeControls(
             )
         }
     }
-
-    if (selectedTheme.mode == ThemeMode.BOTH) {
-        val modeOptions = listOf("auto" to "System", "light" to "Light", "dark" to "Dark")
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            modeOptions.forEachIndexed { index, option ->
-                SegmentedButton(
-                    selected = policy.appearance.themePreference == option.first,
-                    onClick = {
-                        onPolicyChange(
-                            policy.copy(
-                                appearance = policy.appearance.copy(themePreference = option.first),
-                            ),
-                        )
-                    },
-                    shape = SegmentedButtonDefaults.itemShape(index, modeOptions.size),
-                ) { Text(option.second) }
-            }
-        }
-    } else {
-        Text(
-            if (selectedTheme.mode == ThemeMode.LIGHT_ONLY) "Fixed light theme" else "Fixed dark theme",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-
 }
 
 @Composable

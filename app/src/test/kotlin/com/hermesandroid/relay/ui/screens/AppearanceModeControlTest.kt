@@ -1,20 +1,29 @@
 package com.hermesandroid.relay.ui.screens
 
-import com.hermesandroid.relay.ui.theme.ThemeMode
+import androidx.datastore.preferences.core.mutablePreferencesOf
+import com.hermesandroid.relay.data.AppearancePreferences
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class AppearanceModeControlTest {
     @Test
-    fun `dual mode theme displays persisted preference`() {
-        assertEquals("auto", resolvedAppearanceModeSelection("auto", ThemeMode.BOTH))
-        assertEquals("light", resolvedAppearanceModeSelection("light", ThemeMode.BOTH))
-        assertEquals("dark", resolvedAppearanceModeSelection("dark", ThemeMode.BOTH))
+    fun savedModeAlwaysResolvesToLight() {
+        for (preference in listOf("auto", "light", "dark")) {
+            val saved = mutablePreferencesOf(AppearancePreferences.themeKey to preference)
+            assertEquals("light", AppearancePreferences.decode(saved).themePreference)
+        }
     }
 
     @Test
-    fun `fixed themes display their actual mode`() {
-        assertEquals("light", resolvedAppearanceModeSelection("auto", ThemeMode.LIGHT_ONLY))
-        assertEquals("dark", resolvedAppearanceModeSelection("auto", ThemeMode.DARK_ONLY))
+    fun legacyFixedThemeIdsRemainSelectedWithLightAppearance() {
+        for (id in listOf("nous-blue", "midnight")) {
+            val saved = mutablePreferencesOf(
+                AppearancePreferences.themeKey to "auto",
+                AppearancePreferences.appThemeKey to id,
+            )
+            val restored = AppearancePreferences.decode(saved)
+            assertEquals("light", restored.themePreference)
+            assertEquals(id, restored.appThemeId)
+        }
     }
 }

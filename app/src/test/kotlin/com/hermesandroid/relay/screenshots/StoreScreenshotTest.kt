@@ -43,7 +43,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -142,11 +141,10 @@ class StoreScreenshotTest {
     private fun capture(
         name: String,
         themeId: String = "hermes-relay",
-        themePreference: String = "dark",
         body: @Composable () -> Unit,
     ) {
         compose.setContent {
-            HermesRelayTheme(appThemeId = themeId, themePreference = themePreference) {
+            HermesRelayTheme(appThemeId = themeId) {
                 // Adaptive is the app's real default skin (resolve("auto") -> Adaptive);
                 // it recolors to the active theme. The preview/test fallback is Classic,
                 // which mismatches the app and reads poorly on light themes.
@@ -176,7 +174,7 @@ class StoreScreenshotTest {
     @Test fun s03_voice() {
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            HermesRelayTheme(appThemeId = "hermes-relay", themePreference = "dark") {
+            HermesRelayTheme(appThemeId = "hermes-relay") {
                 CompositionLocalProvider(
                     LocalSphereSkin provides SphereRegistry.Adaptive,
                     LocalAgentAvatar provides FrozenMarketingSphere,
@@ -193,9 +191,9 @@ class StoreScreenshotTest {
         // RelayRefresh is a process-wide compatibility façade. Seed it before
         // the first composition so this animation-pinned scene cannot inherit
         // the palette left by a light-theme gallery test that ran earlier.
-        RelayRefresh.activePalette = AppThemes.byId("hermes-relay").paletteFor(dark = true)
+        RelayRefresh.activePalette = AppThemes.byId("hermes-relay").palette
         compose.setContent {
-            HermesRelayTheme(appThemeId = "hermes-relay", themePreference = "dark") {
+            HermesRelayTheme(appThemeId = "hermes-relay") {
                 CompositionLocalProvider(LocalSphereSkin provides SphereRegistry.Adaptive) {
                     VoiceConversationScene()
                 }
@@ -211,7 +209,7 @@ class StoreScreenshotTest {
     @Test fun s05_themes() {
         val vm = ConnectionViewModel(ApplicationProvider.getApplicationContext<Application>())
         compose.setContent {
-            HermesRelayTheme(appThemeId = "hermes-relay", themePreference = "dark") {
+            HermesRelayTheme(appThemeId = "hermes-relay") {
                 CompositionLocalProvider(LocalSphereSkin provides SphereRegistry.Adaptive) {
                     AppearanceSettingsScreen(
                         connectionViewModel = vm,
@@ -238,7 +236,7 @@ class StoreScreenshotTest {
         val resetThemeLabel = application.getString(R.string.appearance_reset)
         val applyChangesLabel = application.getString(R.string.appearance_apply_changes)
         compose.setContent {
-            HermesRelayTheme(appThemeId = "hermes-relay", themePreference = "dark") {
+            HermesRelayTheme(appThemeId = "hermes-relay") {
                 CompositionLocalProvider(LocalSphereSkin provides SphereRegistry.Adaptive) {
                     AppearanceSettingsScreen(
                         connectionViewModel = vm,
@@ -263,7 +261,6 @@ class StoreScreenshotTest {
     @Test fun s12_session_activity_states_light() = capture(
         "12_session_activity_states_light",
         "nous-blue",
-        themePreference = "light",
     ) { SessionActivityStatesScene() }
     @Test fun s07_connections() = capture("07_connections", "hermes-relay") { ConnectionsScene() }
     // Real Appearance screen scrolled to the new Font picker — proves the
@@ -271,7 +268,7 @@ class StoreScreenshotTest {
     @Test fun s10_font_picker() {
         val vm = ConnectionViewModel(ApplicationProvider.getApplicationContext<Application>())
         compose.setContent {
-            HermesRelayTheme(appThemeId = "hermes-relay", themePreference = "dark") {
+            HermesRelayTheme(appThemeId = "hermes-relay") {
                 CompositionLocalProvider(LocalSphereSkin provides SphereRegistry.Adaptive) {
                     AppearanceSettingsScreen(connectionViewModel = vm, onBack = {})
                 }
@@ -286,7 +283,7 @@ class StoreScreenshotTest {
         val vm = ConnectionViewModel(ApplicationProvider.getApplicationContext<Application>())
         val pet = marketingPet()
         compose.setContent {
-            HermesRelayTheme(appThemeId = "hermes-relay", themePreference = "dark") {
+            HermesRelayTheme(appThemeId = "hermes-relay") {
                 CompositionLocalProvider(
                     LocalSphereSkin provides SphereRegistry.Adaptive,
                     LocalAvailablePets provides listOf(pet),
@@ -414,7 +411,6 @@ private fun StoreCockpit(
     conversationVoiceState: VoiceUiState? = null,
     content: @Composable () -> Unit
 ) {
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     Column(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
     ) {
@@ -481,7 +477,6 @@ private fun StoreCockpit(
                 voiceReady = true,
                 showVoiceHint = false,
                 onVoiceHintShown = {},
-                isDarkTheme = dark,
                 modelControl = ChatInputPickerControl(value = "gpt-5.6-sol", contentDescription = "Select model", options = emptyList()),
                 effortControl = ChatInputPickerControl(value = "High", contentDescription = "Select reasoning effort", options = emptyList()),
                 topContent = {

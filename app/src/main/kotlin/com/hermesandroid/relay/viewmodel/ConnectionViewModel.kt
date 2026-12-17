@@ -16,7 +16,6 @@ import com.hermesandroid.relay.auth.AuthManager
 import com.hermesandroid.relay.auth.AuthState
 import com.hermesandroid.relay.ui.theme.AppFont
 import com.hermesandroid.relay.ui.theme.AppThemes
-import com.hermesandroid.relay.ui.theme.AppearanceNightMode
 import com.hermesandroid.relay.ui.theme.normalizeAccentHex
 import com.hermesandroid.relay.ui.theme.AppearanceShape
 import com.hermesandroid.relay.ui.components.avatar.PetImporter
@@ -32,6 +31,8 @@ import com.hermesandroid.relay.auth.PairedDeviceInfo
 import com.hermesandroid.relay.auth.PairedSession
 import com.hermesandroid.relay.data.AgentDisplay
 import com.hermesandroid.relay.data.AppearancePreferences
+import com.hermesandroid.relay.data.LIGHT_APPEARANCE
+import com.hermesandroid.relay.data.normalizePreference
 import com.hermesandroid.relay.data.PersistedAppearance
 import com.hermesandroid.relay.data.CustomThemePreset
 import com.hermesandroid.relay.data.DataManager
@@ -986,8 +987,6 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
         const val PLACEHOLDER_LABEL = "New connection…"
 
         // Shared
-        // Selected app theme id (palette/personality). Orthogonal to KEY_THEME,
-        // which is the light/dark/auto mode axis honored by BOTH-mode themes.
         // Optional RGB accent override applied on top of the selected preset.
         // Null means the preset's authored accent remains authoritative.
         // Selected app font id (body typeface). Resolved against AppFont at the
@@ -2224,13 +2223,6 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
     // hydrated theme, preset, font, and shape StateFlows.
     private val _appearance = MutableStateFlow(PersistedAppearance())
     internal val appearance: StateFlow<PersistedAppearance> = _appearance.asStateFlow()
-
-    // Theme preference — light/dark/auto mode axis.
-    val theme: StateFlow<String> = application.relayDataStore.data
-        .map { preferences ->
-            AppearanceNightMode.normalizePreference(preferences[AppearancePreferences.themeKey])
-        }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, "auto")
 
     // Selected app theme id (palette identity). Defaults to the Hermes Relay
     // brand. Resolved against AppThemes.byId at the Compose theme root.
@@ -5261,7 +5253,6 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
             application.relayDataStore.data.collect { preferences ->
                 val persistedAppearance = AppearancePreferences.decode(preferences)
                 _appearance.value = persistedAppearance
-                AppearanceNightMode.applyFromAppearance(persistedAppearance)
 
                 // Restore insecure mode
                 val insecure = preferences[KEY_INSECURE_MODE] ?: false
@@ -8551,15 +8542,6 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
 
     // --- Shared methods ---
 
-    fun setTheme(theme: String) {
-        val normalized = AppearanceNightMode.normalizePreference(theme)
-        viewModelScope.launch {
-            getApplication<Application>().relayDataStore.edit { preferences ->
-                preferences[AppearancePreferences.themeKey] = normalized
-            }
-        }
-    }
-
     fun setAppTheme(themeId: String) {
         viewModelScope.launch {
             getApplication<Application>().relayDataStore.edit { preferences ->
@@ -8696,7 +8678,7 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
                     AppearancePreferences.encodeCustomThemes(updated)
                 if (select) {
                     preferences[AppearancePreferences.appThemeKey] = normalized.appThemeId
-                    preferences[AppearancePreferences.themeKey] = normalized.mode
+                    preferences[AppearancePreferences.themeKey] = LIGHT_APPEARANCE
                     preferences[AppearancePreferences.shapeKey] = normalized.shapeId
                     preferences.remove(AppearancePreferences.accentKey)
                 }
@@ -8723,7 +8705,7 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
                     AppearancePreferences.encodeCustomThemes(updated)
                 if (CustomThemePreset.idFromAppTheme(preferences[AppearancePreferences.appThemeKey]) == id) {
                     preferences[AppearancePreferences.appThemeKey] = AppThemes.DEFAULT_ID
-                    preferences[AppearancePreferences.themeKey] = "auto"
+                    preferences[AppearancePreferences.themeKey] = LIGHT_APPEARANCE
                     preferences[AppearancePreferences.shapeKey] = AppearanceShape.DEFAULT.id
                     preferences.remove(AppearancePreferences.accentKey)
                 }
@@ -8739,7 +8721,7 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             getApplication<Application>().relayDataStore.edit { preferences ->
                 preferences[AppearancePreferences.appThemeKey] = AppThemes.DEFAULT_ID
-                preferences[AppearancePreferences.themeKey] = "auto"
+                preferences[AppearancePreferences.themeKey] = LIGHT_APPEARANCE
                 preferences.remove(AppearancePreferences.accentKey)
                 preferences[AppearancePreferences.shapeKey] = AppearanceShape.DEFAULT.id
             }
@@ -8866,7 +8848,7 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
             val json = runCatching {
                 dataManager.exportSettings(
                     serverUrl = _relayUrl.value,
-                    theme = theme.value,
+                    theme = appearance.value.themePreference,
                     onboardingCompleted = _onboardingCompleted.value,
                     // Pass 2: AuthManager.sessionLabels is gone — replaced by
                     // `agentProfiles: StateFlow<List<Profile>>`. The DataManager
@@ -8911,7 +8893,7 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
                 // intentionally contains zero connections.
                 dataManager.restoreConnectionBackup(backup)
                 getApplication<Application>().relayDataStore.edit { preferences ->
-                    preferences[AppearancePreferences.themeKey] = backup.theme
+                    preferences[AppearancePreferences.themeKey] = normalizePreference(backup.theme)
                     importedRelayUrl?.let { preferences[KEY_RELAY_URL] = it }
                     backup.apiServerUrl
                         ?.takeIf { backup.connections.isEmpty() }

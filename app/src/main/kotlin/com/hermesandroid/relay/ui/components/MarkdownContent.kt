@@ -57,7 +57,6 @@ import com.mikepenz.markdown.model.markdownDimens
 import com.mikepenz.markdown.model.markdownExtendedSpans
 import com.mikepenz.markdown.model.rememberStreamingMarkdownState
 import com.mikepenz.markdown.model.StreamingMarkdownState
-import com.hermesandroid.relay.ui.theme.LocalBrand
 import dev.snipme.highlights.Highlights
 import dev.snipme.highlights.model.SyntaxThemes
 import org.intellij.markdown.ast.findChildOfType
@@ -90,14 +89,13 @@ private fun ConfiguredMarkdownContent(
     require((content == null) != (streamingState == null)) {
         "Exactly one Markdown source must be provided"
     }
-    val isDarkTheme = LocalBrand.current.isDark
     val chatBodyStyle = MaterialTheme.typography.bodyMedium.copy(
         fontSize = 15.sp,
         lineHeight = 21.sp,
         color = textColor,
     )
-    val highlightsBuilder = remember(isDarkTheme) {
-        Highlights.Builder().theme(SyntaxThemes.atom(darkMode = isDarkTheme))
+    val highlightsBuilder = remember {
+        Highlights.Builder().theme(SyntaxThemes.atom(darkMode = false))
     }
     // Code surfaces must contrast against the assistant bubble. Keeping these
     // exact values shared between static and streaming renderers prevents a

@@ -52,7 +52,7 @@ class UnreadConversationsScreenshotTest {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
-                HermesRelayTheme(themePreference = "dark") {
+                HermesRelayTheme {
                     Column(Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.background)) {
                         ProfileShelf(connection, listOf(researcher, writer), researcher, researcher,
                             ProfilePresentation(hidden = setOf(com.hermesandroid.relay.data.AgentDisplay.SERVER_DEFAULT_PROFILE_KEY)), "Researcher", unreadCounts = mapOf("research" to 2, "writer" to 1),

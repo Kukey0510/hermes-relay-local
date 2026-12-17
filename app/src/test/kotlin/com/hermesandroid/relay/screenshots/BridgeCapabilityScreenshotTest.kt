@@ -30,7 +30,7 @@ class BridgeCapabilityScreenshotTest {
     @Test
     fun groupedCapabilityControlsRenderAtPhoneWidth() {
         compose.setContent {
-            HermesRelayTheme(themePreference = "dark") {
+            HermesRelayTheme {
                 Column(
                     modifier = Modifier
                         .verticalScroll(rememberScrollState())

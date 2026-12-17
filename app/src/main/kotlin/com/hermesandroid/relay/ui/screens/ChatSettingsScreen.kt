@@ -9,7 +9,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import com.hermesandroid.relay.ui.theme.LocalBrand
 import com.hermesandroid.relay.ui.theme.appearanceRoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -76,7 +75,6 @@ import com.hermesandroid.relay.ui.components.ChatTransportTone
 import com.hermesandroid.relay.ui.components.resolveChatTransportStatus
 import com.hermesandroid.relay.ui.components.sourceBadge
 import com.hermesandroid.relay.ui.components.textColor
-import com.hermesandroid.relay.ui.theme.gradientBorder
 import com.hermesandroid.relay.viewmodel.ConnectionViewModel
 
 /**
@@ -104,7 +102,6 @@ fun ChatSettingsScreen(
     val maxAttachmentMb by connectionViewModel.maxAttachmentMb.collectAsState()
     val maxMessageLength by connectionViewModel.maxMessageLength.collectAsState()
 
-    val isDarkTheme = LocalBrand.current.isDark
 
     Scaffold(
         topBar = {
@@ -138,11 +135,7 @@ fun ChatSettingsScreen(
             // QuickControlsCard.)
             Card(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .gradientBorder(
-                        shape = appearanceRoundedCornerShape(12.dp),
-                        isDarkTheme = isDarkTheme
-                    ),
+                    .fillMaxWidth(),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant
                 )

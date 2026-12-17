@@ -286,7 +286,7 @@ private fun StatusInlineRow(
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFF1A1A2E)
+@Preview(showBackground = true, backgroundColor = 0xFFF6F4FB)
 @Composable
 private fun BridgeMasterTogglePreviewOn() {
     MaterialTheme {
@@ -306,7 +306,7 @@ private fun BridgeMasterTogglePreviewOn() {
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFF1A1A2E)
+@Preview(showBackground = true, backgroundColor = 0xFFF6F4FB)
 @Composable
 private fun BridgeMasterTogglePreviewBlocked() {
     MaterialTheme {

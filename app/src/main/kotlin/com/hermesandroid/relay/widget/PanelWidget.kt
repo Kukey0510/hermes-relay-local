@@ -60,9 +60,9 @@ internal class PanelWidget : GlanceAppWidget() {
     }
 }
 
-private val foreground = ColorProvider(Color(0xFFF4F7FA))
-private val muted = ColorProvider(Color(0xFFBAC6D1))
-private val selectedBackground = ColorProvider(Color(0xFF365572))
+private val foreground = ColorProvider(Color(0xFF171826))
+private val muted = ColorProvider(Color(0xFF5A576C))
+private val selectedBackground = ColorProvider(Color(0xFFD9D5E6))
 
 @Composable
 private fun PanelContent(widgetId: Int, view: PanelView, cache: PanelWidgetCache?, failed: Boolean) {
@@ -70,7 +70,7 @@ private fun PanelContent(widgetId: Int, view: PanelView, cache: PanelWidgetCache
     val wide = LocalSize.current.width >= 220.dp
     Column(
         GlanceModifier.fillMaxSize().appWidgetBackground()
-            .background(ColorProvider(Color(0xFF182738)))
+            .background(ColorProvider(Color(0xFFF6F4FB)))
             .padding(horizontal = if (wide) 12.dp else 4.dp, vertical = 5.dp),
     ) {
         Row(

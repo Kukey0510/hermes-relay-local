@@ -591,7 +591,7 @@ private fun loadInstalledApps(context: Context): List<InstalledApp> {
         .distinctBy { it.packageName }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFF1A1A2E)
+@Preview(showBackground = true, backgroundColor = 0xFFF6F4FB)
 @Composable
 private fun BridgeSafetySettingsScreenPreview() {
     MaterialTheme {

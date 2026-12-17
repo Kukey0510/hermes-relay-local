@@ -4,7 +4,6 @@ package com.hermesandroid.relay.ui.screens
 
 import android.content.Context
 import com.hermesandroid.relay.ui.UiMessageBus
-import com.hermesandroid.relay.ui.theme.LocalBrand
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -50,7 +48,6 @@ import com.hermesandroid.relay.R
 import com.hermesandroid.relay.data.BlurMode
 import com.hermesandroid.relay.data.MediaSettings
 import com.hermesandroid.relay.data.MediaSettingsRepository
-import com.hermesandroid.relay.ui.theme.gradientBorder
 import com.hermesandroid.relay.viewmodel.ConnectionViewModel
 import kotlinx.coroutines.launch
 
@@ -69,7 +66,6 @@ fun MediaSettingsScreen(
     connectionViewModel: ConnectionViewModel,
     onBack: () -> Unit,
 ) {
-    val isDarkTheme = LocalBrand.current.isDark
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val repo = connectionViewModel.mediaSettingsRepo
@@ -117,11 +113,7 @@ fun MediaSettingsScreen(
         ) {
             Card(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .gradientBorder(
-                        shape = RoundedCornerShape(12.dp),
-                        isDarkTheme = isDarkTheme
-                    ),
+                    .fillMaxWidth(),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant
                 )
@@ -300,11 +292,7 @@ fun MediaSettingsScreen(
             // path too: ALL_IMAGES needs zero server support.
             Card(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .gradientBorder(
-                        shape = RoundedCornerShape(12.dp),
-                        isDarkTheme = isDarkTheme
-                    ),
+                    .fillMaxWidth(),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant
                 )

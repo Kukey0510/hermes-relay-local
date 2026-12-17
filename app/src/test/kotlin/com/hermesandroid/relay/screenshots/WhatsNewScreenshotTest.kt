@@ -26,7 +26,7 @@ class WhatsNewScreenshotTest {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, 1.35f)) {
-                HermesRelayTheme(appThemeId = "hermes-relay", themePreference = "dark") {
+                HermesRelayTheme(appThemeId = "hermes-relay") {
                     WhatsNewDialog(onDismiss = {}, onViewHistory = {})
                 }
             }

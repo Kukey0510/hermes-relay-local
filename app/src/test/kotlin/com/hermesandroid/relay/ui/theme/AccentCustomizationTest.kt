@@ -17,7 +17,7 @@ class AccentCustomizationTest {
 
     @Test
     fun `accent changes brand colors but preserves surfaces and semantics`() {
-        val base = BrandPalettes.HermesDark
+        val base = BrandPalettes.HermesLight
         val customized = base.withAccent("#E05A33")
 
         assertNotEquals(base.electric, customized.electric)
@@ -36,9 +36,7 @@ class AccentCustomizationTest {
 
     @Test
     fun `all authored palettes and accents keep material text pairs readable`() {
-        val palettes = AppThemes.ALL.flatMap { theme ->
-            listOf("${theme.id}-dark" to theme.darkPalette, "${theme.id}-light" to theme.lightPalette)
-        }
+        val palettes = AppThemes.ALL.map { theme -> theme.id to theme.palette }
         val accents = listOf<String?>(null) + AccentSwatches
 
         palettes.forEach { (paletteName, palette) ->

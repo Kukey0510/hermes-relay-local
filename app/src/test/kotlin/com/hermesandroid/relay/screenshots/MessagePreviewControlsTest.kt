@@ -33,7 +33,7 @@ class MessagePreviewControlsTest {
     fun previewRetryIsLocalAndClearPreservesRealMessages() {
         val host = SnackbarHostState()
         compose.setContent {
-            HermesRelayTheme(appThemeId = "hermes-relay", themePreference = "dark") {
+            HermesRelayTheme(appThemeId = "hermes-relay") {
                 CompositionLocalProvider(LocalMessageActionHost provides host) {
                     Surface { Column {
                         MessageBannerHost(includeStatusBarPadding = false)

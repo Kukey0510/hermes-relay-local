@@ -43,7 +43,7 @@ class ChatBusyControlsTest {
         var selected by mutableStateOf(BusyMessageAction.CorrectNow)
         var stopped = 0
         compose.setContent {
-            HermesRelayTheme(themePreference = "dark") {
+            HermesRelayTheme {
                 ChatBusyActionSelector(selected, { selected = it }, onStop = { stopped++ })
             }
         }
@@ -77,7 +77,7 @@ class ChatBusyControlsTest {
         var cleared = 0
         var draft by mutableStateOf("A correction")
         compose.setContent {
-            HermesRelayTheme(themePreference = "dark") {
+            HermesRelayTheme {
                 Surface(Modifier.fillMaxSize()) {
                     Column(verticalArrangement = Arrangement.Bottom) {
                         ChatMessageQueue(listOf("A saved follow-up", "Another follow-up"), true,
@@ -87,7 +87,7 @@ class ChatBusyControlsTest {
                             trailing = ChatInputTrailing.STEER, onSend = {}, onVoice = {}, onStop = {},
                             onAttachPhotos = {}, onAttachFiles = {}, onAttachCamera = {}, onPasteImage = {},
                             onLongPressAttach = {}, charLimit = 20_000, caption = "Changes the current response",
-                            voiceReady = false, showVoiceHint = false, onVoiceHintShown = {}, isDarkTheme = true,
+                            voiceReady = false, showVoiceHint = false, onVoiceHintShown = {},
                             busyAction = BusyMessageAction.CorrectNow,
                         )
                     }

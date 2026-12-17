@@ -25,7 +25,7 @@ class ChangelogHistoryScreenshotTest {
         lateinit var latest: ChangelogVersion
         compose.setContent {
             latest = ChangelogStore.load(androidx.compose.ui.platform.LocalContext.current).versions.first()
-            HermesRelayTheme(appThemeId = "hermes-relay", themePreference = "dark") {
+            HermesRelayTheme(appThemeId = "hermes-relay") {
                 ChangelogScreen(onClose = {})
             }
         }

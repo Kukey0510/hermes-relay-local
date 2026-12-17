@@ -51,9 +51,8 @@ import com.hermesandroid.relay.ui.theme.HermesRelayTheme
 class ImageGenerationDesignQaActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val themePreference = intent.getStringExtra("theme") ?: "auto"
         setContent {
-            HermesRelayTheme(themePreference = themePreference) {
+            HermesRelayTheme {
                 ImageGenerationDesignQaScene(onBack = ::finish)
             }
         }

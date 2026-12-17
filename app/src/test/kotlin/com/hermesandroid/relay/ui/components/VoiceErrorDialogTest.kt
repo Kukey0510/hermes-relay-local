@@ -46,7 +46,7 @@ class VoiceErrorDialogTest {
         compose.onNodeWithText("Voice error").assertIsDisplayed()
         compose.onNodeWithText("Dismiss").assertIsDisplayed()
         compose.onNodeWithText("Retry").assertIsDisplayed()
-        compose.onNode(isDialog()).captureRoboImage("build/ui-evidence/voice-error-conversation-dark.png")
+        compose.onNode(isDialog()).captureRoboImage("build/ui-evidence/voice-error-conversation-light.png")
         compose.onNodeWithText("Dismiss").performClick()
         compose.mainClock.advanceTimeByFrame()
 
@@ -75,7 +75,7 @@ class VoiceErrorDialogTest {
     @Config(qualifiers = "w780dp-h360dp-xhdpi")
     fun landscapeLargeText_longErrorScrollsWithoutHidingActions() {
         val longError = List(8) { PROVIDER_ERROR }.joinToString("\n\n")
-        renderError(error = longError, theme = "light", fontScale = 1.5f)
+        renderError(error = longError, fontScale = 1.5f)
 
         compose.onNodeWithText("Dismiss").assertIsDisplayed()
         compose.onNodeWithText("Retry").assertIsDisplayed()
@@ -98,7 +98,6 @@ class VoiceErrorDialogTest {
     private fun renderError(
         error: String? = PROVIDER_ERROR,
         mode: VoicePresentationMode = VoicePresentationMode.Conversation,
-        theme: String = "dark",
         fontScale: Float = 1f,
         onClear: () -> Unit = {},
         onMicTap: () -> Unit = {},
@@ -113,7 +112,7 @@ class VoiceErrorDialogTest {
         )
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            HermesRelayTheme(themePreference = theme, fontScale = fontScale) {
+            HermesRelayTheme(fontScale = fontScale) {
                 Surface(Modifier.fillMaxSize()) {
                     Box {
                         Text("Chat remains behind the modal")

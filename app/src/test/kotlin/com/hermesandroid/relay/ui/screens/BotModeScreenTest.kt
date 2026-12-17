@@ -129,7 +129,7 @@ class BotModeScreenTest {
         openingRoute: BotGatewayRouteKey? = null,
     ) {
         compose.setContent {
-            HermesRelayTheme(appThemeId = "hermes-relay", themePreference = "dark") {
+            HermesRelayTheme(appThemeId = "hermes-relay") {
                 BotModeContent(
                     state = state(),
                     connections = listOf(connection(), labConnection()),

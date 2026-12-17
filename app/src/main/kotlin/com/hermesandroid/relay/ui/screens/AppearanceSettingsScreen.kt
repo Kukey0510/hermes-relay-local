@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
@@ -37,9 +36,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -52,7 +48,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -129,8 +124,6 @@ import com.hermesandroid.relay.ui.theme.AppearanceShape
 import com.hermesandroid.relay.ui.theme.AppearanceShapeScale
 import com.hermesandroid.relay.ui.theme.BrandPalette
 import com.hermesandroid.relay.ui.theme.LocalAppearanceShapeScale
-import com.hermesandroid.relay.ui.theme.ThemeMode
-import com.hermesandroid.relay.ui.theme.gradientBorder
 import com.hermesandroid.relay.ui.theme.contrastRatio
 import com.hermesandroid.relay.ui.theme.toColorScheme
 import com.hermesandroid.relay.ui.theme.toAppTheme
@@ -161,7 +154,7 @@ private fun Modifier.appearancePetSurface(key: String): Modifier {
 }
 
 /**
- * Dedicated Appearance settings screen. Hosts theme picker (auto/light/dark),
+ * Dedicated Appearance settings screen. Hosts theme picker,
  * font-scale preference, and animation toggles (sphere background, idle
  * animation, etc.).
  */
@@ -175,17 +168,15 @@ fun AppearanceSettingsScreen(
     onOpenCustomTheme: () -> Unit = {},
     initialCustomizerExpanded: Boolean = false,
 ) {
-    val theme by connectionViewModel.theme.collectAsState()
     val appThemeId by connectionViewModel.appTheme.collectAsState()
     val activeCustomTheme by connectionViewModel.activeCustomTheme.collectAsState()
     val customThemes by connectionViewModel.customThemes.collectAsState()
     val selectedTheme = activeCustomTheme?.toAppTheme() ?: AppThemes.byId(appThemeId)
-    val isDarkTheme = LocalBrand.current.isDark
     val appliedAccent by connectionViewModel.appearanceAccent.collectAsState()
     val appliedShape by connectionViewModel.appearanceShape.collectAsState()
     var customizeExpanded by remember { mutableStateOf(initialCustomizerExpanded) }
     val previewPalette = activeCustomTheme?.toBrandPalette()
-        ?: selectedTheme.paletteFor(isDarkTheme).withAccent(appliedAccent)
+        ?: selectedTheme.palette.withAccent(appliedAccent)
 
     val snackbarHostState = remember { SnackbarHostState() }
     var pendingDelete by remember { mutableStateOf<AgentAvatar?>(null) }
@@ -301,14 +292,7 @@ fun AppearanceSettingsScreen(
                     id = CustomThemePreset.APP_THEME_PREFIX,
                     label = stringResource(R.string.custom_theme_title),
                     description = stringResource(R.string.custom_theme_entry_summary),
-                    mode = ThemeMode.BOTH,
-                    darkPalette = LocalBrand.current,
-                    lightPalette = LocalBrand.current,
-                    swatch = listOf(
-                        LocalBrand.current.background,
-                        LocalBrand.current.electric,
-                        LocalBrand.current.ink,
-                    ),
+                    palette = LocalBrand.current,
                 )
                 ThemeSwatchChip(
                     appTheme = customSwatch,
@@ -323,24 +307,6 @@ fun AppearanceSettingsScreen(
                     )
                 }
             }
-
-            AppearanceModeControl(
-                theme = activeCustomTheme?.mode ?: theme,
-                selectedTheme = selectedTheme,
-                isDarkTheme = isDarkTheme,
-                enabledModes = activeCustomTheme?.let { setOf("light", "dark") },
-                description = activeCustomTheme?.let {
-                    stringResource(R.string.custom_theme_mode_summary)
-                },
-                onThemeModeSelected = { mode ->
-                    val customTheme = activeCustomTheme
-                    if (customTheme == null) {
-                        connectionViewModel.setTheme(mode)
-                    } else {
-                        connectionViewModel.saveCustomTheme(customTheme.copy(mode = mode))
-                    }
-                },
-            )
 
             if (activeCustomTheme == null) {
                 AccentCustomizer(
@@ -397,11 +363,7 @@ fun AppearanceSettingsScreen(
             Card(
                 modifier = Modifier
                     .appearancePetSurface("language")
-                    .fillMaxWidth()
-                    .gradientBorder(
-                        shape = appearanceRoundedCornerShape(12.dp),
-                        isDarkTheme = isDarkTheme,
-                    ),
+                    .fillMaxWidth(),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant,
                 ),
@@ -470,11 +432,7 @@ fun AppearanceSettingsScreen(
             Card(
                 modifier = Modifier
                     .appearancePetSurface("display")
-                    .fillMaxWidth()
-                    .gradientBorder(
-                        shape = appearanceRoundedCornerShape(12.dp),
-                        isDarkTheme = isDarkTheme
-                    ),
+                    .fillMaxWidth(),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant
                 )
@@ -553,11 +511,7 @@ fun AppearanceSettingsScreen(
             Card(
                 modifier = Modifier
                     .appearancePetSurface("font")
-                    .fillMaxWidth()
-                    .gradientBorder(
-                        shape = appearanceRoundedCornerShape(12.dp),
-                        isDarkTheme = isDarkTheme
-                    ),
+                    .fillMaxWidth(),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant
                 )
@@ -595,11 +549,7 @@ fun AppearanceSettingsScreen(
             Card(
                 modifier = Modifier
                     .appearancePetSurface("animation")
-                    .fillMaxWidth()
-                    .gradientBorder(
-                        shape = appearanceRoundedCornerShape(12.dp),
-                        isDarkTheme = isDarkTheme
-                    ),
+                    .fillMaxWidth(),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant
                 )
@@ -727,11 +677,7 @@ fun AppearanceSettingsScreen(
             Card(
                 modifier = Modifier
                     .appearancePetSurface("background")
-                    .fillMaxWidth()
-                    .gradientBorder(
-                        shape = appearanceRoundedCornerShape(12.dp),
-                        isDarkTheme = isDarkTheme,
-                    ),
+                    .fillMaxWidth(),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant,
                 ),
@@ -881,11 +827,7 @@ fun AppearanceSettingsScreen(
             Card(
                 modifier = Modifier
                     .appearancePetSurface("floating-pet")
-                    .fillMaxWidth()
-                    .gradientBorder(
-                        shape = appearanceRoundedCornerShape(12.dp),
-                        isDarkTheme = isDarkTheme
-                    ),
+                    .fillMaxWidth(),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant
                 )
@@ -1238,82 +1180,6 @@ fun AppearanceSettingsScreen(
 }
 
 @Composable
-private fun AppearanceModeControl(
-    theme: String,
-    selectedTheme: AppTheme,
-    isDarkTheme: Boolean,
-    enabledModes: Set<String>? = null,
-    description: String? = null,
-    onThemeModeSelected: (String) -> Unit,
-) {
-    val options = listOf("auto", "light", "dark")
-    val labels = listOf(
-        stringResource(R.string.appearance_theme_auto),
-        stringResource(R.string.appearance_theme_light),
-        stringResource(R.string.appearance_theme_dark),
-    )
-    val modeApplies = selectedTheme.mode == ThemeMode.BOTH
-    val displayedMode = resolvedAppearanceModeSelection(theme, selectedTheme.mode)
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Surface(
-            modifier = Modifier.fillMaxWidth().height(40.dp),
-            shape = appearanceRoundedCornerShape(22.dp),
-            color = Color.Transparent,
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-            options.forEachIndexed { index, option ->
-                val optionEnabled = enabledModes?.contains(option) ?: modeApplies
-                if (index > 0) {
-                    VerticalDivider(Modifier.fillMaxHeight().width(1.dp))
-                }
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .background(
-                            if (option == displayedMode) MaterialTheme.colorScheme.surfaceContainerHigh
-                            else Color.Transparent,
-                        )
-                        .alpha(if (optionEnabled || option == displayedMode) 1f else 0.38f)
-                        .clickable(enabled = optionEnabled) { onThemeModeSelected(option) },
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (option == displayedMode) {
-                        Icon(Icons.Filled.Check, null, Modifier.size(15.dp))
-                        Spacer(Modifier.width(5.dp))
-                    } else if (!optionEnabled) {
-                        Icon(Icons.Filled.Lock, null, Modifier.size(14.dp))
-                        Spacer(Modifier.width(5.dp))
-                    }
-                    Text(labels[index], style = MaterialTheme.typography.labelLarge)
-                }
-            }
-            }
-        }
-        if (description != null || !modeApplies) {
-            Text(
-                text = description ?: if (selectedTheme.mode == ThemeMode.LIGHT_ONLY) {
-                    stringResource(R.string.appearance_fixed_light, selectedTheme.label)
-                } else {
-                    stringResource(R.string.appearance_fixed_dark, selectedTheme.label)
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-internal fun resolvedAppearanceModeSelection(themePreference: String, themeMode: ThemeMode): String =
-    when (themeMode) {
-        ThemeMode.BOTH -> themePreference
-        ThemeMode.LIGHT_ONLY -> "light"
-        ThemeMode.DARK_ONLY -> "dark"
-    }
-
-@Composable
 private fun AccentCustomizer(
     selectedTheme: AppTheme,
     expanded: Boolean,
@@ -1324,7 +1190,7 @@ private fun AccentCustomizer(
     onShapeSelected: (String) -> Unit,
     onReset: () -> Unit,
 ) {
-    val selectedPalette = selectedTheme.paletteFor(LocalBrand.current.isDark).withAccent(selectedAccent)
+    val selectedPalette = selectedTheme.palette.withAccent(selectedAccent)
     val scheme = selectedPalette.toColorScheme()
     val ratio = contrastRatio(scheme.onPrimary, scheme.primary)
     Card(
@@ -1524,32 +1390,6 @@ private fun AppearanceLivePreviewContent(restricted: Boolean) {
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(start = 6.dp).weight(1f),
                 )
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Filled.LightMode,
-                            contentDescription = null,
-                            modifier = Modifier.padding(5.dp).size(15.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Surface(
-                            shape = MaterialTheme.shapes.extraSmall,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        ) {
-                            Icon(
-                                Icons.Filled.DarkMode,
-                                contentDescription = null,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp).size(15.dp),
-                                tint = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                    }
-                }
             }
             Box(
                 modifier = Modifier.fillMaxWidth(),

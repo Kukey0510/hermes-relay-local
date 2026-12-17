@@ -1,5 +1,7 @@
 package com.hermesandroid.relay.ui
 
+import androidx.compose.ui.graphics.luminance
+import com.hermesandroid.relay.ui.theme.AppThemes
 import com.hermesandroid.relay.data.SupervisedAppearance
 import com.hermesandroid.relay.data.SupervisedModePolicy
 import org.junit.Assert.assertEquals
@@ -19,18 +21,18 @@ class SupervisedAppearancePolicyTest {
     )
 
     @Test fun `locked supervised root uses only its own theme`() {
-        val resolved = resolveSupervisedTheme(policy, false, "midnight", "light")
+        val resolved = resolveSupervisedTheme(policy, false, "midnight")
 
         assertEquals("rose", resolved.appThemeId)
-        assertEquals("dark", resolved.themePreference)
+        assertEquals("light", policy.appearance.normalized().themePreference)
         assertFalse(resolved.useGlobalCustomTheme)
     }
 
     @Test fun `parent access restores ordinary app theme`() {
-        val resolved = resolveSupervisedTheme(policy, true, "midnight", "light")
+        val resolved = resolveSupervisedTheme(policy, true, "midnight")
 
         assertEquals("midnight", resolved.appThemeId)
-        assertEquals("light", resolved.themePreference)
+        assertTrue(AppThemes.byId(resolved.appThemeId).palette.background.luminance() > 0.5f)
         assertTrue(resolved.useGlobalCustomTheme)
     }
 
@@ -47,10 +49,10 @@ class SupervisedAppearancePolicyTest {
 
     @Test fun `enabled recovery policy stays on restricted appearance defaults`() {
         val recovery = SupervisedModePolicy(enabled = true)
-        val resolved = resolveSupervisedTheme(recovery, false, "rose", "dark")
+        val resolved = resolveSupervisedTheme(recovery, false, "rose")
 
         assertEquals("hermes-relay", resolved.appThemeId)
-        assertEquals("auto", resolved.themePreference)
+        assertEquals("light", recovery.appearance.themePreference)
         assertFalse(resolved.useGlobalCustomTheme)
         assertFalse(shouldShowPetInSupervisedMode(recovery, false))
     }

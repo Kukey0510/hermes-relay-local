@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.HermesRelay.Splash" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">@color/dark_background</item>
-        <!-- Blank icon — system splash is just dark screen, sphere intro handles branding -->
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="windowSplashScreenBackground">@color/relay_background</item>
+        <!-- Blank icon — system splash is a plain light surface, sphere intro handles branding -->
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_blank</item>
-        <item name="windowSplashScreenIconBackgroundColor">@color/dark_background</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/relay_background</item>
         <item name="postSplashScreenTheme">@style/Theme.HermesRelay</item>
     </style>
 </resources>

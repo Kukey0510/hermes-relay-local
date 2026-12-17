@@ -36,7 +36,7 @@ class BotModeScreenshotTest {
         val output = File("build/ui-evidence/bot-mode-home.png")
         output.parentFile?.mkdirs()
         compose.setContent {
-            HermesRelayTheme(appThemeId = "hermes-relay", themePreference = "dark") {
+            HermesRelayTheme(appThemeId = "hermes-relay") {
                 CompositionLocalProvider(LocalSphereSkin provides SphereRegistry.Adaptive) {
                     BotModeContent(
                         state = fixtureState(),

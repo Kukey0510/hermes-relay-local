@@ -248,4 +248,4 @@ val LocalSphereSkin = staticCompositionLocalOf { SphereRegistry.Classic }
 val LocalAvailableSphereSkins = staticCompositionLocalOf { SphereRegistry.builtIns }
 
 /** Default brand for swatch rendering when no palette is in scope. */
-internal val SphereSwatchFallbackBrand: BrandPalette = BrandPalettes.HermesDark
+internal val SphereSwatchFallbackBrand: BrandPalette = BrandPalettes.HermesLight

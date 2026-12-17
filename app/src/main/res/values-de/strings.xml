@@ -1278,8 +1278,6 @@
     <string name="appearance_language_russian">Русский</string>
     <string name="appearance_appearance">Darstellung</string>
     <string name="appearance_light_dark">Hell / Dunkel</string>
-    <string name="appearance_fixed_light">%1$s ist ein festes helles Design.</string>
-    <string name="appearance_fixed_dark">%1$s ist ein festes dunkles Design. Wechsle zu Hermes Relay, um Hell/Dunkel zu steuern.</string>
     <string name="appearance_font_size">Schriftgröße</string>
     <string name="appearance_font_preview">Aa  —  Beispieltext</string>
     <string name="appearance_font">Schriftart</string>
@@ -1307,9 +1305,6 @@
     <string name="appearance_done">Fertig</string>
     <string name="appearance_preview_tip">Tippe auf einen Zustand, um ihn anzusehen; Begrüßen/Fertig spielt die einmaligen Reaktionen erneut ab. Berücksichtigt die obigen Einstellungen für Geschwindigkeit und Stabilisierung.</string>
     <string name="appearance_remove_pet_cd">%1$s entfernen</string>
-    <string name="appearance_theme_auto">Automatisch</string>
-    <string name="appearance_theme_light">Hell</string>
-    <string name="appearance_theme_dark">Dunkel</string>
     <string name="appearance_font_small">Klein</string>
     <string name="appearance_font_normal">Normal</string>
     <string name="appearance_font_large">Groß</string>
@@ -3013,9 +3008,7 @@
 
     <!-- AppTheme labels + descriptions -->
     <string name="theme_hermes_relay">Hermes Relay</string>
-    <string name="theme_hermes_relay_desc">Das charakteristische elektrische Blau der Marke &#8212; folgt Hell/Dunkel</string>
     <string name="theme_hermes_teal">Hermes Teal</string>
-    <string name="theme_hermes_teal_desc">Klassisches dunkles Türkis &#8212; der typische Hermes-Look</string>
     <string name="theme_nous_blue">Nous Blue</string>
     <string name="theme_nous_blue_desc">Heller Modus &#8212; leuchtende Nous-blaue Akzente auf cremefarbenem Grund</string>
     <string name="theme_midnight">Midnight</string>
@@ -3025,7 +3018,6 @@
     <string name="theme_mono">Mono</string>
     <string name="theme_mono_desc">Klares Graustufendesign &#8212; minimalistisch und fokussiert</string>
     <string name="theme_cyberpunk">Cyberpunk</string>
-    <string name="theme_cyberpunk_desc">Neongrün auf Schwarz &#8212; Matrix-Terminal</string>
     <string name="theme_rose">Ros&#233;</string>
     <string name="theme_rose_desc">Sanftes Rosa und warmes Elfenbein &#8212; angenehm für die Augen</string>
 
@@ -4483,10 +4475,6 @@
     <string name="custom_theme_text">Text</string>
     <string name="custom_theme_hex">Hex-Farbe</string>
     <string name="custom_theme_apply_color">Farbe anwenden</string>
-    <string name="custom_theme_mode">Modus</string>
-    <string name="custom_theme_fixed_dark">%1$s unterstützt nur Dunkel.</string>
-    <string name="custom_theme_fixed_light">%1$s unterstützt nur Hell.</string>
-    <string name="custom_theme_mode_summary">Wähle Hell oder Dunkel. Automatisch erfordert getrennte helle und dunkle Paletten.</string>
     <string name="custom_theme_style_summary">Die Form wird mit diesem Preset gespeichert. Die Typografie folgt weiterhin der appweiten Schriftarteinstellung.</string>
     <string name="custom_theme_preview_name">Vorschau · %1$s</string>
     <string name="custom_theme_preview_user">Zeig mir, wie sich dieses Theme anfühlt.</string>

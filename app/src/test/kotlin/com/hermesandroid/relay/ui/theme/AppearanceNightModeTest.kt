@@ -1,100 +1,101 @@
 package com.hermesandroid.relay.ui.theme
 
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.ui.graphics.luminance
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import com.hermesandroid.relay.data.AppearancePreferences
 import com.hermesandroid.relay.data.CustomThemePreset
+import com.hermesandroid.relay.data.normalizePreference
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AppearanceNightModeTest {
     @Test
-    fun dualModeHonorsExplicitLightAndDark() {
-        assertEquals(
-            AppCompatDelegate.MODE_NIGHT_NO,
-            AppearanceNightMode.nightModeFor("light", ThemeMode.BOTH),
-        )
-        assertEquals(
-            AppCompatDelegate.MODE_NIGHT_YES,
-            AppearanceNightMode.nightModeFor("dark", ThemeMode.BOTH),
-        )
-        assertEquals(
-            AppCompatDelegate.MODE_NIGHT_NO,
-            AppearanceNightMode.nightModeFor("auto", ThemeMode.BOTH),
-        )
+    fun savedModesUseLightAppearanceAndPlatformWindows() {
+        for (preference in listOf("light", "dark", "auto")) {
+            val saved = mutablePreferencesOf(AppearancePreferences.themeKey to preference)
+            assertEquals("light", AppearancePreferences.decode(saved).themePreference)
+            assertEquals(AppCompatDelegate.MODE_NIGHT_NO, AppearanceNightMode.mode)
+        }
     }
 
     @Test
-    fun fixedThemesIgnorePreferenceAxis() {
-        assertEquals(
-            AppCompatDelegate.MODE_NIGHT_NO,
-            AppearanceNightMode.nightModeFor("dark", ThemeMode.LIGHT_ONLY),
-        )
-        assertEquals(
-            AppCompatDelegate.MODE_NIGHT_YES,
-            AppearanceNightMode.nightModeFor("light", ThemeMode.DARK_ONLY),
-        )
+    fun allBuiltInThemesResolveToLightPalettes() {
+        assertEquals(8, AppThemes.ALL.size)
+        for (theme in AppThemes.ALL) {
+            val saved = mutablePreferencesOf(
+                AppearancePreferences.themeKey to "dark",
+                AppearancePreferences.appThemeKey to theme.id,
+            )
+            val restored = AppearancePreferences.decode(saved)
+            assertEquals(theme.id, restored.appThemeId)
+            val palette = AppThemes.byId(restored.appThemeId).palette
+            for (surface in listOf(palette.background, palette.surfaceLow, palette.navy2, palette.navy3)) {
+                assertTrue(theme.id, surface.luminance() > 0.5f)
+                assertTrue(theme.id, palette.ink.luminance() < surface.luminance())
+            }
+            assertTrue(theme.id, contrastRatio(palette.electric, palette.background) >= 4.5f)
+        }
     }
 
     @Test
-    fun customThemeModeWinsOverPreference() {
-        val light = CustomThemePreset(
+    fun customThemesKeepLightSurfacesWithEitherSavedPreference() {
+        val custom = CustomThemePreset(
             id = "day",
             name = "Day",
-            mode = CustomThemePreset.MODE_LIGHT,
             backgroundHex = "#F5F5F5",
             surfaceHex = "#FFFFFF",
             accentHex = "#0E18D6",
             textHex = "#111111",
         )
-        val dark = light.copy(id = "night", name = "Night", mode = CustomThemePreset.MODE_DARK)
-        assertEquals(
-            AppCompatDelegate.MODE_NIGHT_NO,
-            AppearanceNightMode.nightModeFor("dark", ThemeMode.BOTH, light),
-        )
-        assertEquals(
-            AppCompatDelegate.MODE_NIGHT_YES,
-            AppearanceNightMode.nightModeFor("light", ThemeMode.BOTH, dark),
-        )
+        for (preference in listOf("dark", "light")) {
+            val saved = mutablePreferencesOf(
+                AppearancePreferences.themeKey to preference,
+                AppearancePreferences.appThemeKey to custom.appThemeId,
+                AppearancePreferences.customThemesKey to AppearancePreferences.encodeCustomThemes(listOf(custom)),
+            )
+            val restored = AppearancePreferences.decode(saved)
+            assertEquals(custom, restored.customTheme)
+            assertEquals("light", restored.themePreference)
+        }
     }
 
     @Test
-    fun normalizePreferenceFallsBackToAuto() {
-        assertEquals("auto", AppearanceNightMode.normalizePreference(null))
-        assertEquals("auto", AppearanceNightMode.normalizePreference("sepia"))
-        assertEquals("light", AppearanceNightMode.normalizePreference("light"))
+    fun normalizePreferenceAlwaysReturnsLight() {
+        assertEquals("light", normalizePreference(null))
+        assertEquals("light", normalizePreference("sepia"))
+        assertEquals("light", normalizePreference("light"))
+        assertEquals("light", normalizePreference("dark"))
+        assertEquals("light", normalizePreference("auto"))
     }
 
     @Test
-    fun persistedSnapshotDrivesBothPaletteAndPlatformNightMode() {
+    fun persistedSnapshotKeepsBuiltInAndCustomPalettesLight() {
         val saved = mutablePreferencesOf(
             AppearancePreferences.themeKey to "light",
             AppearancePreferences.appThemeKey to AppThemes.DEFAULT_ID,
         )
         val appearance = AppearancePreferences.decode(saved)
         assertEquals("light", appearance.themePreference)
-        assertEquals(AppCompatDelegate.MODE_NIGHT_NO, AppearanceNightMode.nightModeFor(appearance))
+        assertEquals(BrandPalettes.HermesLight, AppThemes.byId(appearance.appThemeId).palette)
 
         saved[AppearancePreferences.themeKey] = "auto"
-        assertEquals(
-            AppCompatDelegate.MODE_NIGHT_NO,
-            AppearanceNightMode.nightModeFor(AppearancePreferences.decode(saved)),
-        )
+        assertEquals("light", AppearancePreferences.decode(saved).themePreference)
 
         val custom = CustomThemePreset(
-            id = "night",
-            name = "Night",
-            mode = CustomThemePreset.MODE_DARK,
-            backgroundHex = "#0B0B0F",
-            surfaceHex = "#141421",
+            id = "custom-preset",
+            name = "Custom preset",
+            backgroundHex = "#FAF9FF",
+            surfaceHex = "#EBE6F2",
             accentHex = "#5B6CFF",
-            textHex = "#F5F6F7",
+            textHex = "#171826",
         )
         saved[AppearancePreferences.customThemesKey] =
             AppearancePreferences.encodeCustomThemes(listOf(custom))
         saved[AppearancePreferences.appThemeKey] = custom.appThemeId
         val restoredCustom = AppearancePreferences.decode(saved)
         assertEquals(custom.id, restoredCustom.customTheme?.id)
-        assertEquals(AppCompatDelegate.MODE_NIGHT_YES, AppearanceNightMode.nightModeFor(restoredCustom))
+        assertEquals(accentColor(custom.backgroundHex), restoredCustom.customTheme?.toBrandPalette()?.background)
     }
 }

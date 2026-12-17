@@ -2,7 +2,6 @@ package com.hermesandroid.relay.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import com.hermesandroid.relay.ui.theme.LocalBrand
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,23 +64,9 @@ fun UnattendedGlobalBanner(
     onTap: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Theme-aware amber palette. The "safety signal" semantic is always
-    // amber regardless of theme — we're telling the user the agent is in
-    // an unusual "can wake the screen while you're away" state. What
-    // changes per theme is the *background lightness*: a dark stripe on
-    // a white app body reads as a system banner, and a pale-amber stripe
-    // on a dark app body does too — but swapping them would produce a
-    // pale-amber stripe on a white app body that looks anemic, and a
-    // dark stripe on a dark app body that disappears.
-    //
-    // Contrast picked to exceed WCAG AA (4.5:1) for body text on the
-    // background in both themes:
-    //  - Dark: #FFD180 on #2A1F0A ≈ 10.3:1
-    //  - Light: #7A3E00 on #FFF3E0 ≈ 9.2:1
-    val isDark = LocalBrand.current.isDark
-    val amberBg = if (isDark) Color(0xFF2A1F0A) else Color(0xFFFFF3E0)
-    val amberOn = if (isDark) Color(0xFFFFD180) else Color(0xFF7A3E00)
-    val amberFill = if (isDark) Color(0xFFFFA000) else Color(0xFFE65100)
+    val amberBg = Color(0xFFFFF3E0)
+    val amberOn = Color(0xFF7A3E00)
+    val amberFill = Color(0xFFE65100)
 
     // Column lets the banner itself pad for the status bar. The banner
     // runs at the very top of the screen above the Scaffold, and the

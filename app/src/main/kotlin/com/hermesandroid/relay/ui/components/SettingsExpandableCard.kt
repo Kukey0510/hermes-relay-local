@@ -19,8 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.hermesandroid.relay.ui.theme.gradientBorder
-import com.hermesandroid.relay.ui.theme.appearanceRoundedCornerShape
 
 /**
  * Reusable expandable card used across the Settings sub-screens. Header row
@@ -34,17 +32,12 @@ fun SettingsExpandableCard(
     title: String,
     expanded: Boolean,
     onToggle: () -> Unit,
-    isDarkTheme: Boolean,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
     Card(
         modifier = modifier
-            .fillMaxWidth()
-            .gradientBorder(
-                shape = appearanceRoundedCornerShape(12.dp),
-                isDarkTheme = isDarkTheme
-            ),
+            .fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant
         )

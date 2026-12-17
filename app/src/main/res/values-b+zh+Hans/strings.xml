@@ -1275,8 +1275,6 @@
     <string name="appearance_language_russian">Русский</string>
     <string name="appearance_appearance">外观</string>
     <string name="appearance_light_dark">浅色 / 深色</string>
-    <string name="appearance_fixed_light">%1$s 是固定的浅色主题。</string>
-    <string name="appearance_fixed_dark">%1$s 是固定的深色主题。切换到 Hermes Relay 以控制浅色/深色。</string>
     <string name="appearance_font_size">字体大小</string>
     <string name="appearance_font_preview">Aa —— 示例文本</string>
     <string name="appearance_font">字体</string>
@@ -1304,9 +1302,6 @@
     <string name="appearance_done">完成</string>
     <string name="appearance_preview_tip">点击状态预览；问候/完成重播一次性反应。反映上方的速度和稳定设置。</string>
     <string name="appearance_remove_pet_cd">移除 %1$s</string>
-    <string name="appearance_theme_auto">自动</string>
-    <string name="appearance_theme_light">浅色</string>
-    <string name="appearance_theme_dark">深色</string>
     <string name="appearance_font_small">小</string>
     <string name="appearance_font_normal">正常</string>
     <string name="appearance_font_large">大</string>
@@ -3009,9 +3004,7 @@
 
     <!-- AppTheme labels + descriptions -->
     <string name="theme_hermes_relay">Hermes Relay</string>
-    <string name="theme_hermes_relay_desc">标志性的电蓝色品牌 — 跟随明/暗</string>
     <string name="theme_hermes_teal">Hermes Teal</string>
-    <string name="theme_hermes_teal_desc">经典深青色 — 规范 Hermes 外观</string>
     <string name="theme_nous_blue">Nous Blue</string>
     <string name="theme_nous_blue_desc">明亮模式 — 奶油色画布上生动的 Nous 蓝色强调色</string>
     <string name="theme_midnight">午夜</string>
@@ -3021,7 +3014,6 @@
     <string name="theme_mono">单色</string>
     <string name="theme_mono_desc">干净灰度 — 简约专注</string>
     <string name="theme_cyberpunk">赛博朋克</string>
-    <string name="theme_cyberpunk_desc">黑色背景上的霓虹绿 — 矩阵终端</string>
     <string name="theme_rose">玫瑰</string>
     <string name="theme_rose_desc">柔粉色和暖象牙色 — 舒适护眼</string>
 
@@ -4410,10 +4402,6 @@
     <string name="custom_theme_text">文本</string>
     <string name="custom_theme_hex">十六进制颜色</string>
     <string name="custom_theme_apply_color">应用颜色</string>
-    <string name="custom_theme_mode">模式</string>
-    <string name="custom_theme_fixed_dark">%1$s 仅支持深色模式。</string>
-    <string name="custom_theme_fixed_light">%1$s 仅支持浅色模式。</string>
-    <string name="custom_theme_mode_summary">选择浅色或深色。自动模式需要分别设置浅色和深色调色板。</string>
     <string name="custom_theme_style_summary">形状会保存在此预设中。字体继续使用应用的全局字体设置。</string>
     <string name="custom_theme_preview_name">预览 · %1$s</string>
     <string name="custom_theme_preview_user">展示一下这个主题的效果。</string>

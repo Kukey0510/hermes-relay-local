@@ -279,7 +279,7 @@ class DataManagerTest {
         assertNull(result.serverUrl)
         assertNull(result.apiServerUrl)
         assertNull(result.relayUrl)
-        assertEquals("auto", result.theme)
+        assertEquals("light", result.theme)
         assertFalse(result.onboardingCompleted)
         assertTrue(result.connections.isEmpty())
     }
@@ -331,9 +331,9 @@ class DataManagerTest {
     // --- Default values ---
 
     @Test
-    fun backup_defaultTheme_isAuto() {
+    fun backup_defaultTheme_isLight() {
         val backup = DataManager.AppBackup()
-        assertEquals("auto", backup.theme)
+        assertEquals("light", backup.theme)
     }
 
     @Test

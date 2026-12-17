@@ -20,7 +20,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import com.hermesandroid.relay.data.ChatBackgroundRepository
 import com.hermesandroid.relay.data.ChatBackgroundSettings
-import com.hermesandroid.relay.ui.theme.LocalBrand
 import com.hermesandroid.relay.ui.theme.RelayRefresh
 import com.hermesandroid.relay.ui.theme.relayGridTexture
 import java.io.IOException
@@ -54,7 +53,7 @@ fun ChatBackgroundLayer(settings: ChatBackgroundSettings, modifier: Modifier = M
         }
     }
     val bitmap = image
-    val themeColor = if (LocalBrand.current.isDark) Color.Black else Color.White
+    val themeColor = Color.White
     Box(modifier.graphicsLayer().background(RelayRefresh.Background)) {
         if (settings.mode == "none" || bitmap == null) {
             Box(Modifier.fillMaxSize().relayGridTexture(alpha = 0.14f))

@@ -1,8 +1,10 @@
 package com.hermesandroid.relay.ui.theme
 
+import androidx.compose.ui.graphics.luminance
 import com.hermesandroid.relay.data.AppearancePreferences
 import com.hermesandroid.relay.data.CustomThemePreset
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -11,11 +13,10 @@ class CustomThemePresetTest {
     private val aurora = CustomThemePreset(
         id = "aurora",
         name = "  Aurora  ",
-        mode = CustomThemePreset.MODE_DARK,
-        backgroundHex = "0b0b0f",
-        surfaceHex = "#141421",
+        backgroundHex = "f5f5ff",
+        surfaceHex = "#E8E8FA",
         accentHex = "#5b6cff",
-        textHex = "#f5f6f7",
+        textHex = "#171826",
         shapeId = "balanced",
     )
 
@@ -23,10 +24,10 @@ class CustomThemePresetTest {
     fun presetNormalizesStablePersistedValues() {
         val normalized = checkNotNull(aurora.normalized())
         assertEquals("Aurora", normalized.name)
-        assertEquals("#0B0B0F", normalized.backgroundHex)
+        assertEquals("#F5F5FF", normalized.backgroundHex)
         assertEquals("#5B6CFF", normalized.accentHex)
         assertEquals("balanced", normalized.shapeId)
-        assertTrue(normalized.isDark)
+        assertTrue(normalized.hasReadableLightColors())
         assertEquals("custom:aurora", normalized.appThemeId)
     }
 
@@ -56,10 +57,31 @@ class CustomThemePresetTest {
     @Test
     fun customPaletteUsesAuthoredCoreRoles() {
         val palette = checkNotNull(aurora.normalized()).toBrandPalette()
-        assertEquals(accentColor("#0B0B0F"), palette.background)
-        assertEquals(accentColor("#141421"), palette.navy2)
+        assertEquals(accentColor("#F5F5FF"), palette.background)
+        assertEquals(accentColor("#E8E8FA"), palette.navy2)
         assertEquals(accentColor("#5B6CFF"), palette.electric)
-        assertEquals(accentColor("#F5F6F7"), palette.ink)
-        assertTrue(palette.isDark)
+        assertEquals(accentColor("#171826"), palette.ink)
+        assertTrue(palette.background.luminance() > palette.ink.luminance())
+    }
+
+    @Test
+    fun legacyJsonWithModeRestoresLightSurfacesAndRetainsAccent() {
+        val json = """
+            [{"id":"aurora","name":"Aurora","mode":"dark","backgroundHex":"#0B0B0F",
+              "surfaceHex":"#141421","accentHex":"#5B6CFF","textHex":"#F5F6F7","shapeId":"sharp"}]
+        """.trimIndent()
+
+        val restored = AppearancePreferences.decodeCustomThemes(json).single()
+        assertEquals("aurora", restored.id)
+        assertEquals("Aurora", restored.name)
+        assertEquals("sharp", restored.shapeId)
+        assertEquals("#5B6CFF", restored.accentHex)
+        assertEquals("#F6F4FB", restored.backgroundHex)
+        assertEquals("#E4E1EE", restored.surfaceHex)
+        assertEquals("#171826", restored.textHex)
+        assertTrue(restored.hasReadableLightColors())
+        val encoded = AppearancePreferences.encodeCustomThemes(listOf(restored))
+        assertFalse(encoded.contains("\"mode\""))
+        assertEquals(restored, AppearancePreferences.decodeCustomThemes(encoded).single())
     }
 }

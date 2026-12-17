@@ -48,7 +48,7 @@ class SubagentActivitySheetScreenshotTest {
             status = "streaming",
         )
         compose.setContent {
-            HermesRelayTheme(appThemeId = "hermes-relay", themePreference = "dark") {
+            HermesRelayTheme(appThemeId = "hermes-relay") {
                 GatewayBackgroundProcessSheet(
                     processes = emptyList(),
                     subagentActivities = activities,

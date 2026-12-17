@@ -4,7 +4,6 @@ import com.hermesandroid.relay.data.SupervisedModePolicy
 
 internal data class ResolvedSupervisedTheme(
     val appThemeId: String,
-    val themePreference: String,
     val useGlobalCustomTheme: Boolean,
 )
 
@@ -13,17 +12,14 @@ internal fun resolveSupervisedTheme(
     policy: SupervisedModePolicy,
     parentAccessUnlocked: Boolean,
     globalAppThemeId: String,
-    globalThemePreference: String,
 ): ResolvedSupervisedTheme = if (policy.enabled && !parentAccessUnlocked) {
     ResolvedSupervisedTheme(
         appThemeId = policy.appearance.appThemeId,
-        themePreference = policy.appearance.themePreference,
         useGlobalCustomTheme = false,
     )
 } else {
     ResolvedSupervisedTheme(
         appThemeId = globalAppThemeId,
-        themePreference = globalThemePreference,
         useGlobalCustomTheme = true,
     )
 }

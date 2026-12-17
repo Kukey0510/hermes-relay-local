@@ -3,7 +3,6 @@ package com.hermesandroid.relay.screenshots
 import android.app.Application
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -40,9 +39,9 @@ class CustomThemeScreenshotTest {
     fun savedPresetWorkshopMatchesSelectedDirection() {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val presets = listOf(
-            preset("aurora", "Aurora", "#0B0B0F", "#141421", "#5B6CFF", "#F5F6F7"),
-            preset("terminal-green", "Terminal Green", "#04120E", "#0C2921", "#00BFA5", "#ECF7F3"),
-            preset("warm-mono", "Warm Mono", "#180B07", "#2A1710", "#E45B32", "#FFF0E6"),
+            preset("aurora", "Aurora", "#F5F5FF", "#E8E8FA", "#5B6CFF", "#171826"),
+            preset("terminal-green", "Terminal Green", "#ECF7F3", "#DDEFE8", "#00766C", "#132821"),
+            preset("warm-mono", "Warm Mono", "#FFF0E6", "#F7E7D9", "#B63C19", "#2A1710"),
         )
         runBlocking {
             app.relayDataStore.edit {
@@ -66,9 +65,9 @@ class CustomThemeScreenshotTest {
     }
 
     @Test
-    fun newPresetSupportsDirectNamingAndLightMode() {
+    fun newPresetSupportsDirectNamingAndLightColors() {
         val app = ApplicationProvider.getApplicationContext<Application>()
-        val aurora = preset("aurora", "Aurora", "#0B0B0F", "#141421", "#5B6CFF", "#F5F6F7")
+        val aurora = preset("aurora", "Aurora", "#F5F5FF", "#E8E8FA", "#5B6CFF", "#171826")
         runBlocking {
             app.relayDataStore.edit {
                 it[AppearancePreferences.customThemesKey] = AppearancePreferences.encodeCustomThemes(listOf(aurora))
@@ -86,15 +85,15 @@ class CustomThemeScreenshotTest {
         compose.onNodeWithText("New").performClick()
         compose.onNodeWithText("Custom 2").performTextReplacement("Morning Paper")
         compose.onNodeWithText("Morning Paper").assertExists()
-        compose.onNodeWithText("Light").performScrollTo().assertIsEnabled().performClick()
-        compose.onNodeWithText("Dark").assertIsEnabled()
+        compose.onNodeWithText("Background").performScrollTo().assertIsEnabled()
+        compose.onNodeWithText("Dark").assertDoesNotExist()
         compose.onNodeWithText("Save changes").assertIsEnabled()
     }
 
     @Test
-    fun fixedModeAndShapeControlsRenderBelowTheFold() {
+    fun onlyShapeControlsRenderBelowTheFold() {
         val app = ApplicationProvider.getApplicationContext<Application>()
-        val aurora = preset("aurora", "Aurora", "#0B0B0F", "#141421", "#5B6CFF", "#F5F6F7")
+        val aurora = preset("aurora", "Aurora", "#F5F5FF", "#E8E8FA", "#5B6CFF", "#171826")
         runBlocking {
             app.relayDataStore.edit {
                 it[AppearancePreferences.customThemesKey] = AppearancePreferences.encodeCustomThemes(listOf(aurora))
@@ -109,9 +108,10 @@ class CustomThemeScreenshotTest {
         }
 
         compose.onNodeWithText("Changes saved to Aurora").performScrollTo()
-        compose.onNodeWithText("Auto").assertIsNotEnabled()
-        compose.onNodeWithText("Light").assertIsEnabled()
-        compose.onNodeWithText("Dark").assertIsEnabled()
+        compose.onNodeWithText("Auto").assertDoesNotExist()
+        compose.onNodeWithText("Light").assertDoesNotExist()
+        compose.onNodeWithText("Balanced").assertIsEnabled()
+        compose.onNodeWithText("Dark").assertDoesNotExist()
         compose.onRoot().captureRoboImage("build/ui-evidence/custom-theme-preset-workshop-style.png")
     }
 
@@ -125,7 +125,6 @@ class CustomThemeScreenshotTest {
     ) = CustomThemePreset(
         id = id,
         name = name,
-        mode = CustomThemePreset.MODE_DARK,
         backgroundHex = background,
         surfaceHex = surface,
         accentHex = accent,

@@ -37,7 +37,7 @@ class ChatDebugDrawerInstrumentedTest {
     fun longPressOpensDiagnosticsBelowHeaderAndCloseRestoresChat() {
         compose.setContent {
             var open by remember { mutableStateOf(false) }
-            HermesRelayTheme(appThemeId = "hermes-relay", themePreference = "dark") {
+            HermesRelayTheme(appThemeId = "hermes-relay") {
                 Box(Modifier.fillMaxSize()) {
                     Text("Hermes", Modifier.fillMaxWidth().height(64.dp).testTag("header")
                         .chatDebugHeaderGesture(true, onClick = {}, onHold = { open = true }))

@@ -25,8 +25,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hermesandroid.relay.R
 import com.hermesandroid.relay.data.Profile
-import com.hermesandroid.relay.ui.theme.gradientBorder
-import com.hermesandroid.relay.ui.theme.appearanceRoundedCornerShape
 
 /**
  * Settings card that opens the Profile Inspector full-screen viewer for
@@ -46,7 +44,6 @@ import com.hermesandroid.relay.ui.theme.appearanceRoundedCornerShape
 fun ProfileInspectorCard(
     activeProfile: Profile?,
     onClick: (profileName: String) -> Unit,
-    isDarkTheme: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val enabled = activeProfile != null
@@ -55,10 +52,7 @@ fun ProfileInspectorCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .gradientBorder(
-                shape = appearanceRoundedCornerShape(12.dp),
-                isDarkTheme = isDarkTheme,
-            )
+
             .alpha(if (enabled) 1f else 0.5f),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant,

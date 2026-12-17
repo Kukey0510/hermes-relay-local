@@ -76,7 +76,7 @@ class ChatComposerProgressScreenshotTest {
                 androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, fontScale),
                 com.hermesandroid.relay.ui.LocalSnackbarHost provides androidx.compose.material3.SnackbarHostState(),
             ) {
-                HermesRelayTheme(themePreference = "dark") {
+                HermesRelayTheme {
                     ChatScreen(chatViewModel = chat, connectionViewModel = connection, voiceViewModel = voice)
                 }
             }

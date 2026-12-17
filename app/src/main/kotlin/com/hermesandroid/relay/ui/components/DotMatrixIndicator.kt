@@ -123,7 +123,7 @@ internal fun shouldAnimateDotMatrix(
  * others are authored frame sequences (see [buildMatrixFrames]).
  *
  * Themed: every dot is [color] modulated only in alpha (≈0.18 idle → 1.0 lit),
- * so it inherits the bubble's text color in light and dark.
+ * so it inherits the bubble's text color.
  *
  * Motion: driven by [rememberAmbientPhase] (frame-throttled to ~[fps], and it
  * parks to zero cost when [animated] is false) instead of an always-on

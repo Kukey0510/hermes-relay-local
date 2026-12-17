@@ -79,7 +79,6 @@ import com.hermesandroid.relay.R
 import com.hermesandroid.relay.ui.theme.RelayRefresh
 import com.hermesandroid.relay.ui.theme.appearanceComposerShape
 import com.hermesandroid.relay.ui.theme.appearanceRoundedCornerShape
-import com.hermesandroid.relay.ui.theme.purpleGlow
 import com.hermesandroid.relay.ui.theme.relayMetadataStyle
 import kotlinx.coroutines.delay
 
@@ -144,8 +143,6 @@ data class ChatInputPickerControl(
  *    to [onVoice] for the route-specific toast. [showVoiceHint] one-shot
  *    floats the "Live voice conversation" pill above the button for ~3s
  *    (DataStore flag owned by the caller, consumed via [onVoiceHintShown]).
- *  - [purpleGlow] on the trailing button (dark theme only) when it is an
- *    enabled SEND — the bar's one flourish, exactly as before.
  *  - [topContent] lets an active mode share the composer's outer surface.
  *    Conversation voice uses it for the dock and sets [suppressVoiceTrailing]
  *    so the dock remains the only idle/stop voice action; typed send/steer/
@@ -176,7 +173,6 @@ fun ChatInputBar(
     voiceReady: Boolean,
     showVoiceHint: Boolean,
     onVoiceHintShown: () -> Unit,
-    isDarkTheme: Boolean,
     modelControl: ChatInputPickerControl? = null,
     onModelOptionSelected: (ChatInputPickerOption) -> Unit = {},
     onModelPickerClick: (() -> Unit)? = null,
@@ -539,14 +535,7 @@ fun ChatInputBar(
                     Spacer(modifier = Modifier.weight(1f))
 
                     // Trailing slot
-                    val glow = trailing == ChatInputTrailing.SEND && enabled && isDarkTheme
-                    Box(
-                        modifier = if (glow) {
-                            Modifier.purpleGlow(radius = 24.dp, alpha = 0.35f, isDarkTheme = true)
-                        } else {
-                            Modifier
-                        },
-                    ) {
+                    Box {
                         AnimatedContent(
                             targetState = trailing,
                             transitionSpec = {

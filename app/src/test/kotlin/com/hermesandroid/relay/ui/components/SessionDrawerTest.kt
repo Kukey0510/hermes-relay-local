@@ -48,7 +48,7 @@ class SessionDrawerTest {
         var pinToggles = 0
         var loadMoreCalls = 0
         compose.setContent {
-            HermesRelayTheme(appThemeId = "hermes-relay", themePreference = "dark") {
+            HermesRelayTheme(appThemeId = "hermes-relay") {
                 SessionDrawerContent(
                     sessions = List(30) { index ->
                         ChatSession("session-$index", "Session $index", null, lastActivityAt = 1_000L - index)
@@ -84,7 +84,7 @@ class SessionDrawerTest {
     @Test
     fun `pinned sidebar keeps its hide control at large text`() {
         compose.setContent {
-            HermesRelayTheme(appThemeId = "hermes-relay", themePreference = "dark") {
+            HermesRelayTheme(appThemeId = "hermes-relay") {
                 val density = LocalDensity.current
                 CompositionLocalProvider(LocalDensity provides Density(density.density, 1.6f)) {
                     SessionDrawerContent(

@@ -1167,8 +1167,6 @@
     <string name="appearance_theme_desc">Elige una mirada. El cromo de la marca, los acentos y el fondo del chat dependen de su elección.</string>
     <string name="appearance_appearance">Apariencia</string>
     <string name="appearance_light_dark">Claro/Oscuro</string>
-    <string name="appearance_fixed_light">%1$s es un tema de luz fija.</string>
-    <string name="appearance_fixed_dark">%1$s es un tema oscuro fijo. Cambie a Hermes Relay para el control light/dark.</string>
     <string name="appearance_font_size">Tamaño de fuente</string>
     <string name="appearance_font_preview">Aa — texto de muestra</string>
     <string name="appearance_font">Fuente</string>
@@ -1196,9 +1194,6 @@
     <string name="appearance_done">Hecho</string>
     <string name="appearance_preview_tip">Toque un estado para obtener una vista previa; Greet/Done repite las reacciones únicas. Refleja la velocidad y estabiliza los ajustes anteriores.</string>
     <string name="appearance_remove_pet_cd">Quitar %1$s</string>
-    <string name="appearance_theme_auto">Auto</string>
-    <string name="appearance_theme_light">Luz</string>
-    <string name="appearance_theme_dark">Oscuro</string>
     <string name="appearance_font_small">Pequeño</string>
     <string name="appearance_font_normal">Normal</string>
     <string name="appearance_font_large">Grande</string>
@@ -2744,9 +2739,7 @@
     <string name="voice_overlay_engine_hermes">voz de Hermes</string>
     <string name="voice_overlay_engine_placeholder">Motor de voz...</string>
     <string name="theme_hermes_relay">Hermes Relay</string>
-    <string name="theme_hermes_relay_desc">La marca distintiva azul eléctrico: sigue a light/dark</string>
     <string name="theme_hermes_teal">Hermes Verde azulado</string>
-    <string name="theme_hermes_teal_desc">Verde azulado oscuro clásico: el aspecto canónico Hermes</string>
     <string name="theme_nous_blue">Nous Azul</string>
     <string name="theme_nous_blue_desc">Modo de luz: vivos detalles en azul Nous sobre un lienzo color crema</string>
     <string name="theme_midnight">Medianoche</string>
@@ -2756,7 +2749,6 @@
     <string name="theme_mono">Mononucleosis infecciosa</string>
     <string name="theme_mono_desc">Escala de grises limpia: mínima y enfocada</string>
     <string name="theme_cyberpunk">ciberpunk</string>
-    <string name="theme_cyberpunk_desc">Verde neón sobre negro: terminal de matriz</string>
     <string name="theme_rose">Rosa</string>
     <string name="theme_rose_desc">Rosa suave y marfil cálido: agradable a la vista</string>
     <string name="chat_slash_new">Iniciar una nueva sesión</string>
@@ -4174,10 +4166,6 @@
     <string name="custom_theme_text">Texto</string>
     <string name="custom_theme_hex">Color hexadecimal</string>
     <string name="custom_theme_apply_color">Aplicar color</string>
-    <string name="custom_theme_mode">Modo</string>
-    <string name="custom_theme_fixed_dark">%1$s solo admite Oscuro.</string>
-    <string name="custom_theme_fixed_light">%1$s solo admite Claro.</string>
-    <string name="custom_theme_mode_summary">Elige Claro u Oscuro. Automático requiere paletas claras y oscuras separadas.</string>
     <string name="custom_theme_style_summary">La forma se guarda con este preajuste. La tipografía sigue la fuente global de la aplicación.</string>
     <string name="custom_theme_preview_name">Vista previa · %1$s</string>
     <string name="custom_theme_preview_user">Muéstrame cómo se siente este tema.</string>

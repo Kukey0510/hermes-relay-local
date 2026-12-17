@@ -78,19 +78,15 @@ data class SupervisedCapabilities(
 @Serializable
 data class SupervisedAppearance(
     val appThemeId: String = AppThemes.DEFAULT_ID,
-    val themePreference: String = "auto",
+    val themePreference: String = LIGHT_APPEARANCE,
     val showPet: Boolean = false,
     val allowProfileIconChanges: Boolean = false,
     val allowBackgroundChanges: Boolean = false,
 ) {
     internal fun normalized(): SupervisedAppearance = copy(
         appThemeId = AppThemes.byId(appThemeId).id,
-        themePreference = themePreference.takeIf { it in VALID_THEME_PREFERENCES } ?: "auto",
+        themePreference = normalizePreference(themePreference),
     )
-
-    private companion object {
-        val VALID_THEME_PREFERENCES = setOf("auto", "light", "dark")
-    }
 }
 
 /** Mutable operations available from a supervised conversation-history row. */

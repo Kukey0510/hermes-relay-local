@@ -53,7 +53,7 @@ class ChatFailurePanelScreenshotTest {
         var retried = false
         var dismissed = false
         compose.setContent {
-            HermesRelayTheme(appThemeId = "hermes-relay", themePreference = "dark") {
+            HermesRelayTheme(appThemeId = "hermes-relay") {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -85,7 +85,6 @@ class ChatFailurePanelScreenshotTest {
                         voiceReady = true,
                         showVoiceHint = false,
                         onVoiceHintShown = {},
-                        isDarkTheme = true,
                     )
                     if (detailsOpen) {
                         ChatFailureDetailsDialog(

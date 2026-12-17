@@ -208,7 +208,7 @@ class GatewayExternalFixtureInstrumentedTest {
         compose.setContent {
             val queue by vm.queuedMessages.collectAsStateWithLifecycle()
             val paused by vm.queuePaused.collectAsStateWithLifecycle()
-            com.hermesandroid.relay.ui.theme.HermesRelayTheme(themePreference = "dark") {
+            com.hermesandroid.relay.ui.theme.HermesRelayTheme {
                 androidx.compose.material3.Surface {
                     Column {
                         com.hermesandroid.relay.ui.components.ChatBusyActionSelector(

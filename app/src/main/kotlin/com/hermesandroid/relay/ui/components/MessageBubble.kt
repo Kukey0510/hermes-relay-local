@@ -16,7 +16,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
-import com.hermesandroid.relay.ui.theme.LocalBrand
 import com.hermesandroid.relay.ui.theme.LocalAppearanceShapeScale
 import com.hermesandroid.relay.ui.theme.appearanceRoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
@@ -89,7 +88,6 @@ import com.hermesandroid.relay.data.parseChatQuotedPrompt
 import com.hermesandroid.relay.ui.components.pet.petObstacleSurface
 import com.hermesandroid.relay.ui.components.pet.petPerchSurface
 import com.hermesandroid.relay.ui.components.pet.petVisitTargetSurface
-import com.hermesandroid.relay.ui.theme.leftEdgeGlow
 import java.text.SimpleDateFormat
 import java.util.Date
 
@@ -251,7 +249,6 @@ fun MessageBubble(
     val timeFormat = remember(locale) { SimpleDateFormat("h:mm a", locale) }
     val quoteEnvelope = remember(message.content) { parseChatQuotedPrompt(message.content) }
     val visibleMessageContent = quoteEnvelope?.body ?: message.content
-    val isDarkTheme = LocalBrand.current.isDark
 
     // Pull generated/inline image links (`![alt](src)`) out of assistant
     // content so they render as real images (remote URLs via Coil) or a
@@ -609,15 +606,6 @@ fun MessageBubble(
             shape = if (standaloneCards) RectangleShape else bubbleShape,
             color = if (standaloneCards) Color.Transparent else backgroundColor,
             modifier = Modifier
-                .then(
-                    if (!isUser && !isSystem && isDarkTheme && !standaloneCards) {
-                        Modifier.leftEdgeGlow(
-                            alpha = 0.12f,
-                            width = 28.dp,
-                            isDarkTheme = true
-                        )
-                    } else Modifier
-                )
                 .combinedClickable(
                     onClick = { showInlineActions = !showInlineActions },
                     onLongClick = {

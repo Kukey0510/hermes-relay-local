@@ -32,7 +32,7 @@ class VoiceFallbackPresentationTest {
 
     @Test fun warningAndTimingRowsAreReadable() {
         compose.setContent {
-            HermesRelayTheme(appThemeId = "hermes-relay", themePreference = "dark") {
+            HermesRelayTheme(appThemeId = "hermes-relay") {
                 Surface {
                     Column(Modifier.verticalScroll(rememberScrollState())) {
                         MessageBannerHost(includeStatusBarPadding = false)

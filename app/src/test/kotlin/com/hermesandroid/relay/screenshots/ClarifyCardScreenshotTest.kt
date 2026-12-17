@@ -57,7 +57,7 @@ class ClarifyCardScreenshotTest {
             CompositionLocalProvider(
                 LocalDensity provides Density(density.density, fontScale),
             ) {
-                HermesRelayTheme(themePreference = "dark") {
+                HermesRelayTheme {
                     LazyColumn(
                         Modifier
                             .fillMaxSize()

@@ -1,7 +1,6 @@
 package com.hermesandroid.relay.ui.theme
 
 import android.app.Activity
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -21,7 +20,7 @@ import com.hermesandroid.relay.data.PersistedAppearance
 /**
  * App theme root.
  *
- * Resolves the selected [AppTheme] + light/dark [themePreference] into a single
+ * Resolves the selected [AppTheme] into a single
  * [BrandPalette], then:
  *  - derives the Material [androidx.compose.material3.ColorScheme] from it,
  *  - publishes it on [LocalBrand] for composition-correct new code, and
@@ -29,8 +28,6 @@ import com.hermesandroid.relay.data.PersistedAppearance
  *    call sites repaint with the active theme.
  *
  * @param appThemeId id from [AppThemes]; defaults to the Hermes Relay brand.
- * @param themePreference mode axis — "auto" / "light" / "dark". Only meaningful
- *   for [ThemeMode.BOTH] themes; fixed-mode themes ignore it.
  * @param appFontId id from [AppFont]; selects the body typeface for the whole
  *   app. Defaults to Inter. Code/metadata styles stay monospaced regardless.
  * @param accentHex optional locally persisted RGB override for brand accents.
@@ -38,7 +35,6 @@ import com.hermesandroid.relay.data.PersistedAppearance
 @Composable
 fun HermesRelayTheme(
     appThemeId: String = AppThemes.DEFAULT_ID,
-    themePreference: String = "light",
     fontScale: Float = 1.0f,
     appFontId: String = AppFont.DEFAULT.id,
     accentHex: String? = null,
@@ -46,19 +42,14 @@ fun HermesRelayTheme(
     customTheme: CustomThemePreset? = null,
     content: @Composable () -> Unit
 ) {
-    val appTheme = customTheme?.toAppTheme() ?: AppThemes.byId(appThemeId)
-    val useDarkTheme = appTheme.resolveDark(themePreference, isSystemInDarkTheme())
-    val palette = if (customTheme != null) {
-        customTheme.toBrandPalette()
-    } else {
-        appTheme.paletteFor(useDarkTheme).withAccent(accentHex)
-    }
+    val palette = customTheme?.toBrandPalette()
+        ?: AppThemes.byId(appThemeId).palette.withAccent(accentHex)
     val colorScheme = palette.toColorScheme()
     val shapeScale = remember(shapeId) { appearanceShapeScale(shapeId) }
     val shapes = remember(shapeScale) { shapeScale.asMaterialShapes() }
 
     // Build the Material typography from the selected font. Remembered per id so
-    // a recomposition (e.g. theme/mode change) doesn't rebuild the FontFamily
+    // a recomposition (e.g. palette change) doesn't rebuild the FontFamily
     // graph; a font-pick changes appFontId, which re-themes every Text live.
     val typography = remember(appFontId) { appTypography(AppFont.byId(appFontId).fontFamily()) }
 
@@ -67,9 +58,7 @@ fun HermesRelayTheme(
     // avoiding a state-write-during-composition; the default theme matches the
     // façade's initial value, so the common path has no first-frame flash.
     //
-    // Match system-bar icon contrast to the palette in this window. AppCompat
-    // night mode follows persisted Appearance independently of composable
-    // previews and temporary supervised/loading palettes.
+    // Use dark system-bar icons on the light window surfaces.
     val view = LocalView.current
     SideEffect {
         RelayRefresh.activePalette = palette
@@ -78,8 +67,8 @@ fun HermesRelayTheme(
             val activity = view.context as? Activity
             if (activity != null) {
                 val controller = WindowCompat.getInsetsController(activity.window, view)
-                controller.isAppearanceLightStatusBars = !useDarkTheme
-                controller.isAppearanceLightNavigationBars = !useDarkTheme
+                controller.isAppearanceLightStatusBars = true
+                controller.isAppearanceLightNavigationBars = true
             }
         }
     }
@@ -127,7 +116,6 @@ fun PersistedHermesRelayTheme(content: @Composable () -> Unit) {
     val appearance by appearanceFlow.collectAsState(initial = PersistedAppearance())
     HermesRelayTheme(
         appThemeId = appearance.appThemeId,
-        themePreference = appearance.themePreference,
         fontScale = appearance.fontScale,
         appFontId = appearance.appFontId,
         accentHex = appearance.accentHex,

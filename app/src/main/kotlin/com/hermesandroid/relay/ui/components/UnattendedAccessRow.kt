@@ -299,7 +299,7 @@ private fun UnattendedScaryDialog(
     )
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFF1A1A2E)
+@Preview(showBackground = true, backgroundColor = 0xFFF6F4FB)
 @Composable
 private fun UnattendedAccessRowPreview_Off() {
     MaterialTheme {
@@ -314,7 +314,7 @@ private fun UnattendedAccessRowPreview_Off() {
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFF1A1A2E)
+@Preview(showBackground = true, backgroundColor = 0xFFF6F4FB)
 @Composable
 private fun UnattendedAccessRowPreview_OnWithKeyguard() {
     MaterialTheme {
@@ -329,7 +329,7 @@ private fun UnattendedAccessRowPreview_OnWithKeyguard() {
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFF1A1A2E)
+@Preview(showBackground = true, backgroundColor = 0xFFF6F4FB)
 @Composable
 private fun UnattendedAccessRowPreview_OnNoLock() {
     MaterialTheme {
@@ -346,7 +346,7 @@ private fun UnattendedAccessRowPreview_OnNoLock() {
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFF1A1A2E)
+@Preview(showBackground = true, backgroundColor = 0xFFF6F4FB)
 @Composable
 private fun UnattendedAccessRowPreview_MasterOff() {
     MaterialTheme {

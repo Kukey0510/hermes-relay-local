@@ -289,7 +289,6 @@ class ChatInputBarTest {
                     voiceReady = true,
                     showVoiceHint = false,
                     onVoiceHintShown = {},
-                    isDarkTheme = false,
                     physicalEnterSends = physicalEnterSends,
                     largePasteThreshold = largePasteThreshold,
                     onLargePaste = onLargePaste,

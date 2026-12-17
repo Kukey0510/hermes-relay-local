@@ -44,7 +44,7 @@ class InjectedContextSheetTest {
     private fun showPreview(endpoint: String) {
         val preview = ChatViewModel().apply { streamingEndpoint = endpoint }.previewInjectedContext()
         compose.setContent {
-            HermesRelayTheme(appThemeId = "hermes-relay", themePreference = "dark") {
+            HermesRelayTheme(appThemeId = "hermes-relay") {
                 InjectedContextSheet(context = preview, onDismiss = {})
             }
         }

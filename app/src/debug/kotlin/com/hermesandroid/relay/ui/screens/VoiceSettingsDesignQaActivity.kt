@@ -32,8 +32,7 @@ import com.hermesandroid.relay.viewmodel.VoicePreviewUiState
 class VoiceSettingsDesignQaActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val themePreference = intent.getStringExtra("theme") ?: "auto"
-        setContent { HermesRelayTheme(themePreference = themePreference) { VoiceSettingsDesignQaScene() } }
+        setContent { HermesRelayTheme { VoiceSettingsDesignQaScene() } }
     }
 }
 

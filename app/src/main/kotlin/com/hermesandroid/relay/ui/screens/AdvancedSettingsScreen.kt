@@ -23,7 +23,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hermesandroid.relay.R
 import com.hermesandroid.relay.data.SupervisedModePolicy
-import com.hermesandroid.relay.ui.theme.LocalBrand
 
 /** Optional and specialized features kept off the primary Settings surface. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -33,7 +32,6 @@ fun AdvancedSettingsScreen(
     onNavigateToSupervisedControls: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val isDarkTheme = LocalBrand.current.isDark
 
     Scaffold(
         topBar = {
@@ -88,7 +86,6 @@ fun AdvancedSettingsScreen(
                     )
                 },
                 onClick = onNavigateToSupervisedControls,
-                isDarkTheme = isDarkTheme,
                 petPerchKey = null,
             )
         }

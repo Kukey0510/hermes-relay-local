@@ -341,19 +341,19 @@ class NativeDashboardSignInCoordinator(
 
     private companion object {
         private val CALLBACK_STYLE = """
-            :root{color-scheme:dark;font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#08090d;color:#f7f4ff}
+            :root{color-scheme:light;font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f6f4fb;color:#171826}
             *{box-sizing:border-box}
-            body{margin:0;min-height:100vh;min-height:100svh;background:#08090d}
+            body{margin:0;min-height:100vh;min-height:100svh;background:#f6f4fb}
             .shell{min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:max(24px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
-            .card{position:relative;width:min(100%,460px);overflow:hidden;border:1px solid #2d2938;border-radius:18px;background:#111219;padding:32px 28px 28px;box-shadow:0 18px 48px rgba(0,0,0,.34);animation:card-in 220ms ease-out both}
+            .card{position:relative;width:min(100%,460px);overflow:hidden;border:1px solid #c7c3d3;border-radius:18px;background:#fff;padding:32px 28px 28px;box-shadow:0 18px 48px rgba(23,24,38,.12);animation:card-in 220ms ease-out both}
             .status-rail{position:absolute;inset:0 auto 0 0;width:4px;background:#9b6bf0}
-            .success .status-rail{background:#55d98b}.failure .status-rail{background:#ff7188}
-            .brand{margin:0 0 28px;color:#bba4f5;font-size:.78rem;font-weight:750;letter-spacing:.12em;text-transform:uppercase}
-            .eyebrow{margin:0 0 8px;color:#cac4d8;font-size:.9rem;font-weight:650}
-            h1{margin:0;color:#fff;font-size:clamp(1.8rem,8vw,2.45rem);font-weight:720;letter-spacing:-.035em;line-height:1.08;outline:none}
+            .success .status-rail{background:#2e8248}.failure .status-rail{background:#c7283a}
+            .brand{margin:0 0 28px;color:#5733aa;font-size:.78rem;font-weight:750;letter-spacing:.12em;text-transform:uppercase}
+            .eyebrow{margin:0 0 8px;color:#5a576c;font-size:.9rem;font-weight:650}
+            h1{margin:0;color:#171826;font-size:clamp(1.8rem,8vw,2.45rem);font-weight:720;letter-spacing:-.035em;line-height:1.08;outline:none}
             h1:focus-visible{outline:2px solid #9b6bf0;outline-offset:6px;border-radius:3px}
-            .message{margin:18px 0 0;color:#eeeaf7;font-size:1.04rem;line-height:1.6}
-            .guidance{margin:12px 0 0;color:#bdb7c9;font-size:.95rem;line-height:1.55}
+            .message{margin:18px 0 0;color:#23202e;font-size:1.04rem;line-height:1.6}
+            .guidance{margin:12px 0 0;color:#5a576c;font-size:.95rem;line-height:1.55}
             .return-link{display:block;width:100%;margin-top:26px;border:1px solid #8c5ef0;border-radius:12px;background:#6b35e8;color:#fff;padding:13px 18px;font:inherit;font-weight:700;text-align:center;text-decoration:none;cursor:pointer}
             .return-link:hover{border-color:#c4a8ff}.return-link:focus-visible{outline:3px solid #c4a8ff;outline-offset:3px}.return-link:active{background:#5d28d3}
             @keyframes card-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}

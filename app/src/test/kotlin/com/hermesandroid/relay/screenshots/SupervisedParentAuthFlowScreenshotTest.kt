@@ -66,7 +66,7 @@ class SupervisedParentAuthFlowScreenshotTest {
         content: @androidx.compose.runtime.Composable () -> Unit,
     ) {
         compose.setContent {
-            HermesRelayTheme(themePreference = "dark") {
+            HermesRelayTheme {
                 ParentAuthScreenSurface(step = step, onBack = {}, content = content)
             }
         }

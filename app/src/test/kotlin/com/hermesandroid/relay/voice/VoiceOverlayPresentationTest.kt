@@ -38,7 +38,7 @@ class VoiceOverlayPresentationTest {
         compose.waitForIdle()
         var starts = 0
         compose.setContent {
-            HermesRelayTheme(appThemeId = "hermes-relay", themePreference = "dark") {
+            HermesRelayTheme(appThemeId = "hermes-relay") {
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale)) {
                     VoiceOverlaySetupContent(VoiceOverlayAccess(true, granted, granted, true), false,
                         {}, { starts++ }, {}, {}, {})
@@ -75,7 +75,7 @@ class VoiceOverlayPresentationTest {
             onExit = { exits++ }, connectionLabel = "Home server")
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            HermesRelayTheme(appThemeId = "hermes-relay", themePreference = "dark") {
+            HermesRelayTheme(appThemeId = "hermes-relay") {
                 Box(Modifier.fillMaxSize()) {
                     VoiceFloatingOverlayPill(session, { _, _ -> })
                 }

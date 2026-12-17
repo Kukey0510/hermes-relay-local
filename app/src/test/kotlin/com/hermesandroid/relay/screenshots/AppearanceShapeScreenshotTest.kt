@@ -9,7 +9,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -50,10 +49,10 @@ class AppearanceShapeScreenshotTest {
     @get:Rule
     val compose = createComposeRule()
 
-    @Test fun softDarkRepresentativeSurfaces() = captureMode("soft", "hermes-relay", "dark", 1f)
-    @Test fun balancedDarkRepresentativeSurfaces() = captureMode("balanced", "hermes-relay", "dark", 1f)
-    @Test fun sharpDarkRepresentativeSurfaces() = captureMode("sharp", "hermes-relay", "dark", 1f)
-    @Test fun sharpLightLargeFontRepresentativeSurfaces() = captureMode("sharp", "nous-blue", "light", 1.25f)
+    @Test fun softDefaultRepresentativeSurfaces() = captureMode("soft", "hermes-relay", 1f)
+    @Test fun balancedDefaultRepresentativeSurfaces() = captureMode("balanced", "hermes-relay", 1f)
+    @Test fun sharpDefaultRepresentativeSurfaces() = captureMode("sharp", "hermes-relay", 1f)
+    @Test fun sharpLightLargeFontRepresentativeSurfaces() = captureMode("sharp", "nous-blue", 1.25f)
 
     @Test fun softDarkMaximumCombinedFontScale() {
         compose.setContent {
@@ -61,7 +60,7 @@ class AppearanceShapeScreenshotTest {
             CompositionLocalProvider(
                 LocalDensity provides Density(density = density.density, fontScale = 1.3f),
             ) {
-                HermesRelayTheme(themePreference = "dark", fontScale = 1.3f, shapeId = "soft") {
+                HermesRelayTheme(fontScale = 1.3f, shapeId = "soft") {
                     MaximumCombinedFontSurfaces()
                 }
             }
@@ -71,16 +70,16 @@ class AppearanceShapeScreenshotTest {
 
     @Test fun sharpDarkDialogSurface() {
         compose.setContent {
-            HermesRelayTheme(themePreference = "dark", shapeId = "sharp") {
+            HermesRelayTheme(shapeId = "sharp") {
                 ChatFailureDetailsDialog(failure(), "Gateway", onCopy = {}, onDismiss = {})
             }
         }
-        compose.onRoot().captureRoboImage("build/ui-evidence/appearance-shape-sharp-dialog-dark.png")
+        compose.onRoot().captureRoboImage("build/ui-evidence/appearance-shape-sharp-dialog-light.png")
     }
 
     @Test fun balancedDarkConnectionSheetSurface() {
         compose.setContent {
-            HermesRelayTheme(themePreference = "dark", shapeId = "balanced") {
+            HermesRelayTheme(shapeId = "balanced") {
                 ModelPickerSheet(
                     options = listOf(
                         ChatInputPickerOption("Server default", null),
@@ -92,12 +91,12 @@ class AppearanceShapeScreenshotTest {
                 )
             }
         }
-        compose.onRoot().captureRoboImage("build/ui-evidence/appearance-shape-balanced-sheet-dark.png")
+        compose.onRoot().captureRoboImage("build/ui-evidence/appearance-shape-balanced-sheet-light.png")
     }
 
     @Test @Config(sdk = [34]) fun coldModelPickerLoadingSurface() {
         compose.setContent {
-            HermesRelayTheme(themePreference = "dark") {
+            HermesRelayTheme {
                 ModelPickerSheet(
                     options = listOf(ChatInputPickerOption("Server default", null)),
                     loading = true,
@@ -113,7 +112,7 @@ class AppearanceShapeScreenshotTest {
 
     @Test @Config(sdk = [34]) fun coldModelPickerEmptySurface() {
         compose.setContent {
-            HermesRelayTheme(themePreference = "dark") {
+            HermesRelayTheme {
                 ModelPickerSheet(
                     options = listOf(ChatInputPickerOption("Server default", null)),
                     onRefresh = {},
@@ -126,18 +125,17 @@ class AppearanceShapeScreenshotTest {
         compose.onRoot().captureRoboImage("build/ui-evidence/model-picker-cold-empty.png")
     }
 
-    private fun captureMode(shapeId: String, themeId: String, themePreference: String, fontScale: Float) {
+    private fun captureMode(shapeId: String, themeId: String, fontScale: Float) {
         compose.setContent {
             HermesRelayTheme(
                 appThemeId = themeId,
-                themePreference = themePreference,
                 fontScale = fontScale,
                 shapeId = shapeId,
             ) {
                 RepresentativeShapeSurfaces(shapeId)
             }
         }
-        compose.onRoot().captureRoboImage("build/ui-evidence/appearance-shape-$shapeId-$themePreference-font-$fontScale.png")
+        compose.onRoot().captureRoboImage("build/ui-evidence/appearance-shape-$shapeId-$themeId-font-$fontScale.png")
     }
 }
 
@@ -165,7 +163,6 @@ private fun RepresentativeShapeSurfaces(shapeId: String) {
             title = "Connection and settings card",
             expanded = true,
             onToggle = {},
-            isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f,
         ) {
             Text("Applied immediately and restored after restart.")
         }
@@ -198,7 +195,6 @@ private fun RepresentativeShapeSurfaces(shapeId: String) {
         ProfileInspectorCard(
             activeProfile = Profile(name = "Victor", model = "gpt-5.6-sol"),
             onClick = {},
-            isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f,
         )
         ChatInputBar(
             value = "",
@@ -218,7 +214,6 @@ private fun RepresentativeShapeSurfaces(shapeId: String) {
             voiceReady = true,
             showVoiceHint = false,
             onVoiceHintShown = {},
-            isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f,
         )
         RelayStatusStrip(
             leadingBadge = { Text("Gateway", color = MaterialTheme.colorScheme.primary) },
@@ -245,13 +240,11 @@ private fun MaximumCombinedFontSurfaces() {
         ProfileInspectorCard(
             activeProfile = Profile(name = "Victor", model = "gpt-5.6-sol"),
             onClick = {},
-            isDarkTheme = true,
         )
         SettingsExpandableCard(
             title = "Readable settings card",
             expanded = true,
             onToggle = {},
-            isDarkTheme = true,
         ) {
             Text("System and app font scaling stack without clipping controls.")
         }
@@ -273,7 +266,6 @@ private fun MaximumCombinedFontSurfaces() {
             voiceReady = true,
             showVoiceHint = false,
             onVoiceHintShown = {},
-            isDarkTheme = true,
         )
         RelayStatusStrip(
             leadingBadge = { Text("Gateway", color = MaterialTheme.colorScheme.primary) },

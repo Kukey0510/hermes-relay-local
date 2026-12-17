@@ -1221,8 +1221,6 @@
     <string name="appearance_language_russian">Русский</string>
     <string name="appearance_appearance">Aparência</string>
     <string name="appearance_light_dark">Claro/escuro</string>
-    <string name="appearance_fixed_light">%1$s é um tema claro fixo.</string>
-    <string name="appearance_fixed_dark">%1$s é um tema escuro fixo. Mude para Hermes Relay para controlar o modo claro/escuro.</string>
     <string name="appearance_font_size">Tamanho da fonte</string>
     <string name="appearance_font_preview">Aa  —  texto de exemplo</string>
     <string name="appearance_font">Fonte</string>
@@ -1250,9 +1248,6 @@
     <string name="appearance_done">Concluído</string>
     <string name="appearance_preview_tip">Toque em um estado para visualizá-lo; Saudar/Concluído repete as reações únicas. Reflete as configurações de velocidade e estabilização acima.</string>
     <string name="appearance_remove_pet_cd">Remover %1$s</string>
-    <string name="appearance_theme_auto">Automático</string>
-    <string name="appearance_theme_light">Claro</string>
-    <string name="appearance_theme_dark">Escuro</string>
     <string name="appearance_font_small">Pequena</string>
     <string name="appearance_font_normal">Normal</string>
     <string name="appearance_font_large">Grande</string>
@@ -2880,9 +2875,7 @@
     <string name="voice_overlay_engine_placeholder">Mecanismo de voz ...</string>
     <!-- AppTheme labels + descriptions -->
     <string name="theme_hermes_relay">Hermes Relay</string>
-    <string name="theme_hermes_relay_desc">A marca característica em azul-elétrico — acompanha o modo claro/escuro</string>
     <string name="theme_hermes_teal">Hermes verde-azulado</string>
-    <string name="theme_hermes_teal_desc">Verde-azulado escuro clássico — o visual canônico do Hermes</string>
     <string name="theme_nous_blue">Azul Nous</string>
     <string name="theme_nous_blue_desc">Modo claro — destaques vívidos em azul Nous sobre uma tela creme</string>
     <string name="theme_midnight">Meia-noite</string>
@@ -2892,7 +2885,6 @@
     <string name="theme_mono">Mono</string>
     <string name="theme_mono_desc">Escala de cinza limpa — minimalista e focada</string>
     <string name="theme_cyberpunk">Cyberpunk</string>
-    <string name="theme_cyberpunk_desc">Verde neon sobre preto — terminal Matrix</string>
     <string name="theme_rose">Rosé</string>
     <string name="theme_rose_desc">Rosa suave e marfim quente — agradável aos olhos</string>
     <!-- ChatScreen hardcoded strings -->
@@ -4326,10 +4318,6 @@
     <string name="custom_theme_text">Texto</string>
     <string name="custom_theme_hex">Cor hexadecimal</string>
     <string name="custom_theme_apply_color">Aplicar cor</string>
-    <string name="custom_theme_mode">Modo</string>
-    <string name="custom_theme_fixed_dark">%1$s aceita apenas Escuro.</string>
-    <string name="custom_theme_fixed_light">%1$s aceita apenas Claro.</string>
-    <string name="custom_theme_mode_summary">Escolha Claro ou Escuro. Automático exige paletas clara e escura separadas.</string>
     <string name="custom_theme_style_summary">A forma é salva com este tema. A tipografia continua seguindo a fonte geral do aplicativo.</string>
     <string name="custom_theme_preview_name">Prévia · %1$s</string>
     <string name="custom_theme_preview_user">Mostre como este tema se comporta.</string>

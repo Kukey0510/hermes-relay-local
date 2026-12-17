@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Blank/transparent splash icon — system splash shows as plain dark screen,
+<!-- Blank/transparent splash icon — system splash shows as plain light surface,
      then our Compose sphere intro takes over seamlessly.
 
      The path is a REAL (fully transparent) rect, not an empty vector: some

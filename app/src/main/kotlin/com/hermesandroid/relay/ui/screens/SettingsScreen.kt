@@ -8,7 +8,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import com.hermesandroid.relay.ui.theme.LocalBrand
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -120,7 +119,6 @@ import com.hermesandroid.relay.ui.components.pet.petObstacleSurface
 import com.hermesandroid.relay.ui.components.pet.petPerchSurface
 import com.hermesandroid.relay.ui.theme.RelayRefresh
 import com.hermesandroid.relay.ui.theme.appearanceRoundedCornerShape
-import com.hermesandroid.relay.ui.theme.gradientBorder
 import com.hermesandroid.relay.viewmodel.ChatRuntimeStatus
 import com.hermesandroid.relay.viewmodel.ChatTransportReadiness
 import com.hermesandroid.relay.viewmodel.ChatViewModel
@@ -239,7 +237,6 @@ fun SettingsScreen(
     }
 
     val context = LocalContext.current
-    val isDarkTheme = LocalBrand.current.isDark
 
     val activeConnection by connectionViewModel.activeConnection.collectAsState()
     val selectedProfile by connectionViewModel.selectedProfile.collectAsState()
@@ -475,7 +472,6 @@ fun SettingsScreen(
                         tone = SettingsStatusTone.Good,
                     ),
                     onClick = onNavigateToSupervisedControls,
-                    isDarkTheme = isDarkTheme,
                 )
             }
 
@@ -501,7 +497,6 @@ fun SettingsScreen(
                 isCustomized = selectedProfile != null || selectedPersonality != "default",
                 statusPills = listOfNotNull(chatPill),
                 onClick = { showAgentSheet = true },
-                isDarkTheme = isDarkTheme,
                 modifier = Modifier.settingsPetSurface("settings-card:active-agent"),
             )
 
@@ -517,7 +512,6 @@ fun SettingsScreen(
             ProfileInspectorCard(
                 activeProfile = inspectorTarget,
                 onClick = { profileName -> onNavigateToProfileInspector(profileName) },
-                isDarkTheme = isDarkTheme,
                 modifier = Modifier.settingsPetSurface("settings-card:profile-inspector"),
             )
 
@@ -540,7 +534,6 @@ fun SettingsScreen(
             ProfileLockCard(
                 lockedDisplayName = lockedDisplayName,
                 onClick = { showProfileLockDialog = true },
-                isDarkTheme = isDarkTheme,
                 modifier = Modifier.settingsPetSurface("settings-card:profile-lock"),
             )
 
@@ -553,7 +546,6 @@ fun SettingsScreen(
             // switches in QuickControlsCard.
             QuickControlsCard(
                 connectionViewModel = connectionViewModel,
-                isDarkTheme = isDarkTheme,
                 modifier = Modifier.settingsPetSurface("settings-card:quick-controls"),
             )
 
@@ -580,7 +572,6 @@ fun SettingsScreen(
                 title = stringResource(R.string.settings_connections),
                 subtitle = stringResource(R.string.settings_connections_desc),
                 onClick = onNavigateToConnections,
-                isDarkTheme = isDarkTheme,
             )
 
             ProviderUsageLandingCard(
@@ -590,13 +581,11 @@ fun SettingsScreen(
                 preferences = providerUsagePreferences,
                 onDisplay = onNavigateToProviderUsage,
                 onRefresh = { providerUsageRefreshKey++ },
-                isDarkTheme = isDarkTheme,
             )
 
             SettingsGroupCard(
                 title = stringResource(R.string.settings_hermes),
                 testTag = "settings.group.hermes",
-                isDarkTheme = isDarkTheme,
             ) {
                 SettingsCategoryRow(
                 icon = Icons.Filled.Link,
@@ -604,7 +593,6 @@ fun SettingsScreen(
                 subtitle = stringResource(R.string.settings_hermes_management_desc),
                 badge = dashboardPill,
                 onClick = onNavigateToManage,
-                isDarkTheme = isDarkTheme,
             )
 
             SettingsCategoryRow(
@@ -612,7 +600,6 @@ fun SettingsScreen(
                 title = stringResource(R.string.plugins_title),
                 subtitle = stringResource(R.string.settings_plugins_desc),
                 onClick = onNavigateToPlugins,
-                isDarkTheme = isDarkTheme,
             )
 
             SettingsCategoryRow(
@@ -620,7 +607,6 @@ fun SettingsScreen(
                 title = stringResource(R.string.settings_agent_approvals),
                 subtitle = stringResource(R.string.settings_agent_approvals_desc),
                 onClick = { showAgentSheet = true },
-                isDarkTheme = isDarkTheme,
             )
 
             SettingsCategoryRow(
@@ -634,7 +620,6 @@ fun SettingsScreen(
                     },
                 ),
                 onClick = onNavigateToGitWorkspace,
-                isDarkTheme = isDarkTheme,
             )
 
             SettingsCategoryRow(
@@ -643,7 +628,6 @@ fun SettingsScreen(
                 subtitle = stringResource(R.string.settings_chat_desc),
                 badge = chatPill,
                 onClick = onNavigateToChatSettings,
-                isDarkTheme = isDarkTheme,
             )
 
             SettingsCategoryRow(
@@ -651,7 +635,6 @@ fun SettingsScreen(
                 title = stringResource(R.string.settings_media),
                 subtitle = stringResource(R.string.settings_media_desc),
                 onClick = onNavigateToMediaSettings,
-                isDarkTheme = isDarkTheme,
             )
 
             SettingsCategoryRow(
@@ -659,7 +642,6 @@ fun SettingsScreen(
                 title = stringResource(R.string.settings_voice_mode),
                 subtitle = stringResource(R.string.settings_voice_mode_desc),
                 onClick = onNavigateToVoiceSettings,
-                isDarkTheme = isDarkTheme,
             )
 
             }
@@ -667,7 +649,6 @@ fun SettingsScreen(
             SettingsGroupCard(
                 title = stringResource(R.string.settings_power_tools),
                 testTag = "settings.group.power_tools",
-                isDarkTheme = isDarkTheme,
                 trailing = pluginBadge,
             ) {
                 SettingsCategoryRow(
@@ -675,14 +656,12 @@ fun SettingsScreen(
                 title = stringResource(R.string.settings_threads),
                 subtitle = stringResource(R.string.settings_threads_desc),
                 onClick = onNavigateToProactiveSettings,
-                isDarkTheme = isDarkTheme,
             )
 
             SettingsCategoryRow(
                 icon = Icons.Filled.Code,
                 title = stringResource(R.string.settings_terminal),
                 subtitle = stringResource(R.string.settings_terminal_desc),                onClick = onNavigateToTerminal,
-                isDarkTheme = isDarkTheme,
             )
 
             SettingsCategoryRow(
@@ -693,14 +672,12 @@ fun SettingsScreen(
                 } else {
                     stringResource(R.string.settings_bridge_core_desc)
                 },                onClick = onNavigateToBridge,
-                isDarkTheme = isDarkTheme,
             )
 
             SettingsCategoryRow(
                 icon = Icons.Filled.Devices,
                 title = stringResource(R.string.settings_relay_sessions),
                 subtitle = stringResource(R.string.settings_relay_sessions_desc),                onClick = onNavigateToPairedDevices,
-                isDarkTheme = isDarkTheme,
             )
 
             // === PHASE3-notif-listener-followup: notification companion entry-point ===
@@ -708,7 +685,6 @@ fun SettingsScreen(
                 icon = Icons.Filled.Notifications,
                 title = stringResource(R.string.settings_notification_companion),
                 subtitle = stringResource(R.string.settings_notification_companion_desc),                onClick = onNavigateToNotificationCompanion,
-                isDarkTheme = isDarkTheme,
             )
             // === END PHASE3-notif-listener-followup ===
 
@@ -723,7 +699,6 @@ fun SettingsScreen(
                         tone = SettingsStatusTone.Info,
                     ),
                     onClick = onNavigateToBridgeSafety,
-                    isDarkTheme = isDarkTheme,
                 )
                 // === END PHASE3-safety-rails ===
             }
@@ -733,14 +708,12 @@ fun SettingsScreen(
             SettingsGroupCard(
                 title = stringResource(R.string.settings_app),
                 testTag = "settings.group.app",
-                isDarkTheme = isDarkTheme,
             ) {
                 SettingsCategoryRow(
                 icon = Icons.Filled.Security,
                 title = stringResource(R.string.settings_permissions),
                 subtitle = stringResource(R.string.settings_permissions_desc),
                 onClick = onNavigateToPermissions,
-                isDarkTheme = isDarkTheme,
             )
 
             SettingsCategoryRow(
@@ -748,7 +721,6 @@ fun SettingsScreen(
                 title = stringResource(R.string.settings_appearance),
                 subtitle = stringResource(R.string.settings_appearance_desc),
                 onClick = onNavigateToAppearanceSettings,
-                isDarkTheme = isDarkTheme,
             )
 
             SettingsCategoryRow(
@@ -756,7 +728,6 @@ fun SettingsScreen(
                 title = stringResource(R.string.chat_background_title),
                 subtitle = stringResource(R.string.chat_background_description),
                 onClick = { showChatBackground = true },
-                isDarkTheme = isDarkTheme,
             )
 
             SettingsCategoryRow(
@@ -774,7 +745,6 @@ fun SettingsScreen(
                     )
                 },
                 onClick = onNavigateToAdvancedSettings,
-                isDarkTheme = isDarkTheme,
             )
 
             SettingsCategoryRow(
@@ -782,7 +752,6 @@ fun SettingsScreen(
                 title = stringResource(R.string.settings_analytics),
                 subtitle = stringResource(R.string.settings_analytics_desc),
                 onClick = onNavigateToAnalytics,
-                isDarkTheme = isDarkTheme,
             )
 
             SettingsCategoryRow(
@@ -790,7 +759,6 @@ fun SettingsScreen(
                 title = stringResource(R.string.settings_diagnostics),
                 subtitle = stringResource(R.string.settings_diagnostics_desc),
                 onClick = onNavigateToDiagnostics,
-                isDarkTheme = isDarkTheme,
             )
 
             if (devOptionsUnlocked) {
@@ -799,7 +767,6 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_developer_options),
                     subtitle = stringResource(R.string.settings_developer_options_desc),
                     onClick = onNavigateToDeveloperSettings,
-                    isDarkTheme = isDarkTheme,
                 )
             }
 
@@ -808,7 +775,6 @@ fun SettingsScreen(
                 title = stringResource(R.string.settings_whats_new),
                 subtitle = stringResource(R.string.settings_whats_new_desc),
                 onClick = { showChangelog = true },
-                isDarkTheme = isDarkTheme,
             )
 
             SettingsCategoryRow(
@@ -816,7 +782,6 @@ fun SettingsScreen(
                 title = stringResource(R.string.settings_about),
                 subtitle = stringResource(R.string.settings_about_desc),
                 onClick = onNavigateToAbout,
-                isDarkTheme = isDarkTheme,
             )
             }
 
@@ -896,18 +861,13 @@ private fun ActiveAgentCard(
     personalityLabel: String,
     isCustomized: Boolean,
     onClick: () -> Unit,
-    isDarkTheme: Boolean,
     statusPills: List<SettingsStatusPillModel>,
     modifier: Modifier = Modifier,
 ) {
     val subtitle = "$connectionLabel \u00B7 $model \u00B7 $personalityLabel"
     Card(
         modifier = modifier
-            .fillMaxWidth()
-            .gradientBorder(
-                shape = appearanceRoundedCornerShape(12.dp),
-                isDarkTheme = isDarkTheme,
-            ),
+            .fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
         ),
@@ -999,16 +959,11 @@ private fun ActiveAgentCard(
 private fun ProfileLockCard(
     lockedDisplayName: String?,
     onClick: () -> Unit,
-    isDarkTheme: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Card(
         modifier = modifier
-            .fillMaxWidth()
-            .gradientBorder(
-                shape = appearanceRoundedCornerShape(12.dp),
-                isDarkTheme = isDarkTheme,
-            ),
+            .fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
         ),
@@ -1064,7 +1019,6 @@ private fun ProfileLockCard(
 @Composable
 private fun QuickControlsCard(
     connectionViewModel: ConnectionViewModel,
-    isDarkTheme: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val gatewayKeepAlive by connectionViewModel.gatewayKeepAlive.collectAsState()
@@ -1085,11 +1039,7 @@ private fun QuickControlsCard(
     }
     Card(
         modifier = modifier
-            .fillMaxWidth()
-            .gradientBorder(
-                shape = appearanceRoundedCornerShape(12.dp),
-                isDarkTheme = isDarkTheme,
-            ),
+            .fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
         ),
@@ -1455,7 +1405,6 @@ private fun ProviderUsageLandingCard(
     preferences: ProviderUsagePreferences,
     onDisplay: () -> Unit,
     onRefresh: () -> Unit,
-    isDarkTheme: Boolean,
 ) {
     val providers = response?.providers
         ?.filter { it.available && it.id in preferences.visibleProviders }
@@ -1463,11 +1412,7 @@ private fun ProviderUsageLandingCard(
     Card(
         modifier = Modifier
             .settingsPetSurface("settings-card:provider-usage")
-            .fillMaxWidth()
-            .gradientBorder(
-                shape = appearanceRoundedCornerShape(12.dp),
-                isDarkTheme = isDarkTheme,
-            ),
+            .fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
         ),
@@ -1580,18 +1525,13 @@ private fun ProviderUsageSkeleton(modifier: Modifier = Modifier) {
 private fun SettingsGroupCard(
     title: String,
     testTag: String,
-    isDarkTheme: Boolean,
     trailing: SettingsStatusPillModel? = null,
     content: @Composable () -> Unit,
 ) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag(testTag)
-            .gradientBorder(
-                shape = appearanceRoundedCornerShape(12.dp),
-                isDarkTheme = isDarkTheme,
-            ),
+            .testTag(testTag),
         shape = appearanceRoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -1632,7 +1572,6 @@ internal fun SettingsCategoryRow(
     title: String,
     subtitle: String,
     onClick: () -> Unit,
-    isDarkTheme: Boolean,
     badge: SettingsStatusPillModel? = null,
     petPerchKey: String? = title,
 ) {
@@ -1695,11 +1634,7 @@ internal fun SettingsCategoryRow(
     } else {
         Card(
             modifier = surfaceModifier
-                .fillMaxWidth()
-                .gradientBorder(
-                    shape = appearanceRoundedCornerShape(12.dp),
-                    isDarkTheme = isDarkTheme,
-                ),
+                .fillMaxWidth(),
             shape = appearanceRoundedCornerShape(12.dp),
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceVariant,

@@ -3,6 +3,7 @@ package com.hermesandroid.relay.ui.theme
 import android.app.Application
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.datastore.preferences.core.edit
 import androidx.test.core.app.ApplicationProvider
@@ -12,7 +13,7 @@ import com.hermesandroid.relay.data.CustomThemePreset
 import com.hermesandroid.relay.data.relayDataStore
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,7 +31,7 @@ class PersistedAppearanceThemeTest {
         runBlocking {
             app.relayDataStore.edit {
                 it.clear()
-                it[AppearancePreferences.themeKey] = "light"
+                it[AppearancePreferences.themeKey] = "dark"
                 it[AppearancePreferences.appThemeKey] = AppThemes.DEFAULT_ID
                 it[AppearancePreferences.accentKey] = "#D84D91"
                 it[AppearancePreferences.shapeKey] = AppearanceShape.SHARP.id
@@ -48,7 +49,7 @@ class PersistedAppearanceThemeTest {
                 val typography = androidx.compose.material3.MaterialTheme.typography
                 SideEffect {
                     observed = ObservedAppearance(
-                        isDark = brand.isDark,
+                        background = brand.background,
                         electric = brand.electric,
                         shape = shape.mode,
                         fontScale = density.fontScale,
@@ -64,7 +65,7 @@ class PersistedAppearanceThemeTest {
             } == true
         }
         val result = checkNotNull(observed)
-        assertFalse(result.isDark)
+        assertTrue(result.background.luminance() > 0.5f)
         assertEquals(Color(0xFFD84D91), result.electric)
         assertEquals(AppearanceShape.SHARP, result.shape)
         assertEquals(1.3f, result.fontScale, 0.01f)
@@ -77,11 +78,10 @@ class PersistedAppearanceThemeTest {
         val preset = CustomThemePreset(
             id = "aurora",
             name = "Aurora",
-            mode = CustomThemePreset.MODE_DARK,
-            backgroundHex = "#0B0B0F",
-            surfaceHex = "#141421",
+            backgroundHex = "#F5F5FF",
+            surfaceHex = "#E8E8FA",
             accentHex = "#5B6CFF",
-            textHex = "#F5F6F7",
+            textHex = "#171826",
             shapeId = AppearanceShape.BALANCED.id,
         )
         runBlocking {
@@ -101,7 +101,7 @@ class PersistedAppearanceThemeTest {
                 val shape = LocalAppearanceShapeScale.current
                 SideEffect {
                     observed = ObservedAppearance(
-                        isDark = brand.isDark,
+                        background = brand.background,
                         electric = brand.electric,
                         shape = shape.mode,
                         fontScale = 1f,
@@ -119,7 +119,7 @@ class PersistedAppearanceThemeTest {
     }
 
     private data class ObservedAppearance(
-        val isDark: Boolean,
+        val background: Color,
         val electric: Color,
         val shape: AppearanceShape,
         val fontScale: Float,

@@ -79,7 +79,7 @@ class SupervisedModeStoreTest {
         assertEquals(saved.capabilities.attachmentCategories, restored.capabilities.attachmentCategories)
         assertEquals(saved.capabilities.sessionActions, restored.capabilities.sessionActions)
         assertEquals("rose", restored.appearance.appThemeId)
-        assertEquals("dark", restored.appearance.themePreference)
+        assertEquals("light", restored.appearance.themePreference)
         assertTrue(restored.appearance.showPet)
         assertTrue(restored.appearance.allowProfileIconChanges)
         assertTrue(restored.appearance.allowBackgroundChanges)
@@ -152,7 +152,7 @@ class SupervisedModeStoreTest {
         assertTrue(policy.parentAccess.requireDeviceAuthentication)
         assertEquals(SupervisedParentAccess.MIN_TIMEOUT_MINUTES, policy.parentAccess.timeoutMinutes)
         assertEquals("hermes-relay", policy.appearance.appThemeId)
-        assertEquals("auto", policy.appearance.themePreference)
+        assertEquals("light", policy.appearance.themePreference)
     }
 
     @Test

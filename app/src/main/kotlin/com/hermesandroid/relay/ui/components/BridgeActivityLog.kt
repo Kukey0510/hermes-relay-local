@@ -250,7 +250,7 @@ private fun formatFullTime(epochMs: Long): String = try {
 
 // ── Previews ────────────────────────────────────────────────────────────
 
-@Preview(showBackground = true, backgroundColor = 0xFF1A1A2E)
+@Preview(showBackground = true, backgroundColor = 0xFFF6F4FB)
 @Composable
 private fun BridgeActivityLogPreviewFilled() {
     val now = System.currentTimeMillis()
@@ -304,7 +304,7 @@ private fun BridgeActivityLogPreviewFilled() {
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFF1A1A2E)
+@Preview(showBackground = true, backgroundColor = 0xFFF6F4FB)
 @Composable
 private fun BridgeActivityLogPreviewEmpty() {
     MaterialTheme {

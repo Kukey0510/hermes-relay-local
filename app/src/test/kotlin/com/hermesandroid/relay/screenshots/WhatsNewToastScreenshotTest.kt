@@ -46,7 +46,7 @@ class WhatsNewToastScreenshotTest {
             val entry = ChangelogStore.load(context).versions.first()
             latest = entry
             CompositionLocalProvider(LocalDensity provides Density(density.density, 1.35f)) {
-                HermesRelayTheme(appThemeId = "hermes-relay", themePreference = "dark") {
+                HermesRelayTheme(appThemeId = "hermes-relay") {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -81,7 +81,7 @@ class WhatsNewToastScreenshotTest {
         compose.setContent {
             val entry = ChangelogStore.load(LocalContext.current).versions.first()
             latest = entry
-            HermesRelayTheme(appThemeId = "hermes-relay", themePreference = "dark") {
+            HermesRelayTheme(appThemeId = "hermes-relay") {
                 WhatsNewToastContent(
                     entry = entry,
                     progress = 1f,
@@ -109,7 +109,7 @@ class WhatsNewToastScreenshotTest {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             latest = ChangelogStore.load(LocalContext.current).versions.first()
-            HermesRelayTheme(appThemeId = "hermes-relay", themePreference = "dark") {
+            HermesRelayTheme(appThemeId = "hermes-relay") {
                 WhatsNewToast(
                     onDismiss = { dismissed = true },
                     onExpand = {},

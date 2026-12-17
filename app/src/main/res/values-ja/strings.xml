@@ -1288,8 +1288,6 @@
     <string name="appearance_language_russian">Русский</string>
     <string name="appearance_appearance">外観</string>
     <string name="appearance_light_dark">ライト/ダーク</string>
-    <string name="appearance_fixed_light">%1$s は固定のライトテーマです。</string>
-    <string name="appearance_fixed_dark">%1$s は固定のダークテーマです。明暗制御するには、Hermes Relay に切り替えます。</string>
     <string name="appearance_font_size">フォントサイズ</string>
     <string name="appearance_font_preview">Aa — サンプルテキスト</string>
     <string name="appearance_font">フォント</string>
@@ -1317,9 +1315,6 @@
     <string name="appearance_done">終わり</string>
     <string name="appearance_preview_tip">状態をタップしてプレビューします。挨拶/完了のワンショットのリアクションを再生します。上記の速度と安定の設定を反映します。</string>
     <string name="appearance_remove_pet_cd">%1$s を削除</string>
-    <string name="appearance_theme_auto">自動</string>
-    <string name="appearance_theme_light">ライト</string>
-    <string name="appearance_theme_dark">暗い</string>
     <string name="appearance_font_small">小さい</string>
     <string name="appearance_font_normal">普通</string>
     <string name="appearance_font_large">大きい</string>
@@ -3020,9 +3015,7 @@
 
     <!-- AppTheme labels + descriptions -->
     <string name="theme_hermes_relay">Hermes Relay</string>
-    <string name="theme_hermes_relay_desc">エレクトリックブルーの代表的なブランド &#8212; は、光/闇をフォローします</string>
     <string name="theme_hermes_teal">Hermes ティール</string>
-    <string name="theme_hermes_teal_desc">クラシックなダークティール &#8212; の標準的な Hermes の外観</string>
     <string name="theme_nous_blue">Nous ブルー</string>
     <string name="theme_nous_blue_desc">ライトモード &#8212; 鮮やかな Nous - クリーム色のキャンバスにブルーのアクセント</string>
     <string name="theme_midnight">夜中</string>
@@ -3032,7 +3025,6 @@
     <string name="theme_mono">単核症</string>
     <string name="theme_mono_desc">クリーンなグレースケール &#8212; 最小限で焦点を絞ったもの</string>
     <string name="theme_cyberpunk">サイバーパンク</string>
-    <string name="theme_cyberpunk_desc">黒地にネオングリーン &#8212; マトリックス端子</string>
     <string name="theme_rose">ロズ&#233;</string>
     <string name="theme_rose_desc">優しいピンクと温かみのあるアイボリー &#8212; 目に優しい</string>
 
@@ -4478,10 +4470,6 @@
     <string name="custom_theme_text">テキスト</string>
     <string name="custom_theme_hex">16 進カラー</string>
     <string name="custom_theme_apply_color">カラーを適用</string>
-    <string name="custom_theme_mode">モード</string>
-    <string name="custom_theme_fixed_dark">%1$s はダークのみ対応しています。</string>
-    <string name="custom_theme_fixed_light">%1$s はライトのみ対応しています。</string>
-    <string name="custom_theme_mode_summary">ライトまたはダークを選択してください。自動にはライト用とダーク用の別々のパレットが必要です。</string>
     <string name="custom_theme_style_summary">形状はこのテーマに保存されます。書体はアプリ全体のフォント設定に従います。</string>
     <string name="custom_theme_preview_name">プレビュー · %1$s</string>
     <string name="custom_theme_preview_user">このテーマの雰囲気を見せてください。</string>

@@ -4,6 +4,8 @@ import android.app.UiModeManager
 import android.content.Context
 import android.os.SystemClock
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.datastore.preferences.core.edit
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -19,7 +21,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Assume.assumeTrue
@@ -30,7 +31,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class AppearanceColdStartInstrumentedTest {
     @Test
-    fun savedAppearanceOwnsColdStartAndLaterModeChanges() {
+    fun coldStartAndLegacyPreferenceChangesStayLight() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val app = ApplicationProvider.getApplicationContext<HermesRelayApp>()
         val previousPreferences = runBlocking { app.relayDataStore.data.first() }
@@ -44,22 +45,19 @@ class AppearanceColdStartInstrumentedTest {
         val custom = CustomThemePreset(
             id = "day",
             name = "Day",
-            mode = CustomThemePreset.MODE_LIGHT,
             backgroundHex = "#F5F5F5",
             surfaceHex = "#FFFFFF",
-            accentHex = "#0E18D6",
+            accentHex = "#6A3FE0",
             textHex = "#111111",
         )
         instrumentation.uiAutomation.executeShellCommand("cmd uimode night yes").close()
         try {
             runBlocking {
                 app.relayDataStore.edit { preferences ->
-                    preferences[AppearancePreferences.themeKey] = "light"
-                    preferences[AppearancePreferences.appThemeKey] = AppThemes.DEFAULT_ID
+                    preferences[AppearancePreferences.themeKey] = "dark"
+                    preferences[AppearancePreferences.appThemeKey] = AppThemes.Midnight.id
+                    preferences.remove(AppearancePreferences.accentKey)
                 }
-            }
-            instrumentation.runOnMainSync {
-                AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
             }
             ActivityScenario.launch(MainActivity::class.java).use {
                 runBlocking {
@@ -70,21 +68,23 @@ class AppearanceColdStartInstrumentedTest {
                         }
                     }
                 }
-                awaitTheme(isDark = false, nightMode = AppCompatDelegate.MODE_NIGHT_NO)
+                awaitLightTheme(AppThemes.Midnight.palette.electric)
 
                 runBlocking {
                     app.relayDataStore.edit {
-                        it[AppearancePreferences.themeKey] = "dark"
+                        it[AppearancePreferences.themeKey] = "light"
+                        it[AppearancePreferences.appThemeKey] = AppThemes.NousBlue.id
                     }
                 }
-                awaitTheme(isDark = true, nightMode = AppCompatDelegate.MODE_NIGHT_YES)
+                awaitLightTheme(AppThemes.NousBlue.palette.electric)
 
                 runBlocking {
                     app.relayDataStore.edit {
                         it[AppearancePreferences.themeKey] = "auto"
+                        it[AppearancePreferences.appThemeKey] = AppThemes.HermesTeal.id
                     }
                 }
-                awaitTheme(isDark = true, nightMode = AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
+                awaitLightTheme(AppThemes.HermesTeal.palette.electric)
 
                 runBlocking {
                     app.relayDataStore.edit {
@@ -93,7 +93,7 @@ class AppearanceColdStartInstrumentedTest {
                         it[AppearancePreferences.appThemeKey] = custom.appThemeId
                     }
                 }
-                awaitTheme(isDark = false, nightMode = AppCompatDelegate.MODE_NIGHT_NO)
+                awaitLightTheme(checkNotNull(accentColor(custom.accentHex)))
             }
         } finally {
             runBlocking {
@@ -104,6 +104,9 @@ class AppearanceColdStartInstrumentedTest {
                     previousPreferences[AppearancePreferences.appThemeKey]?.let {
                         preferences[AppearancePreferences.appThemeKey] = it
                     } ?: preferences.remove(AppearancePreferences.appThemeKey)
+                    previousPreferences[AppearancePreferences.accentKey]?.let {
+                        preferences[AppearancePreferences.accentKey] = it
+                    } ?: preferences.remove(AppearancePreferences.accentKey)
                     previousPreferences[AppearancePreferences.customThemesKey]?.let {
                         preferences[AppearancePreferences.customThemesKey] = it
                     } ?: preferences.remove(AppearancePreferences.customThemesKey)
@@ -118,24 +121,20 @@ class AppearanceColdStartInstrumentedTest {
         }
     }
 
-    private fun awaitTheme(isDark: Boolean, nightMode: Int) {
+    private fun awaitLightTheme(accent: Color) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val deadline = SystemClock.uptimeMillis() + 15_000
         while (SystemClock.uptimeMillis() < deadline) {
             instrumentation.waitForIdleSync()
-            if (RelayRefresh.activePalette.isDark == isDark &&
-                AppCompatDelegate.getDefaultNightMode() == nightMode
-            ) {
-                assertEquals(nightMode, AppCompatDelegate.getDefaultNightMode())
-                if (isDark) assertTrue(RelayRefresh.activePalette.isDark)
-                else assertFalse(RelayRefresh.activePalette.isDark)
+            val palette = RelayRefresh.activePalette
+            if (palette.electric == accent) {
+                assertEquals(AppCompatDelegate.MODE_NIGHT_NO, AppCompatDelegate.getDefaultNightMode())
+                assertTrue(palette.background.luminance() > 0.5f)
+                assertTrue(palette.ink.luminance() < palette.background.luminance())
                 return
             }
             SystemClock.sleep(25)
         }
-        fail(
-            "Appearance did not settle: paletteDark=${RelayRefresh.activePalette.isDark}, " +
-                "nightMode=${AppCompatDelegate.getDefaultNightMode()}",
-        )
+        fail("Expected accent $accent, found ${RelayRefresh.activePalette.electric}")
     }
 }

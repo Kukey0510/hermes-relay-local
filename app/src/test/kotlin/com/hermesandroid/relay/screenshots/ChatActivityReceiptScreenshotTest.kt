@@ -42,7 +42,7 @@ class ChatActivityReceiptScreenshotTest {
     fun completedActivityStaysCompactAndOpensOnlyOnTap() {
         var opened = 0
         compose.setContent {
-            HermesRelayTheme(appThemeId = "hermes-relay", themePreference = "dark") {
+            HermesRelayTheme(appThemeId = "hermes-relay") {
                 Surface {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         ToolProgressCard(ToolCall(

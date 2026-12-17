@@ -76,7 +76,7 @@ class GitWorkspaceScreenshotTest {
         viewModel.setWriteGrant(owner, true)
 
         compose.setContent {
-            HermesRelayTheme(appThemeId = "hermes-relay", themePreference = "dark") {
+            HermesRelayTheme(appThemeId = "hermes-relay") {
                 GitStateScreen(
                     viewModel = viewModel,
                     onScanningEnabledChange = {},
@@ -112,7 +112,7 @@ class GitWorkspaceScreenshotTest {
         viewModel.setSessionWorkspace("/srv/projects/standard", null)
 
         compose.setContent {
-            HermesRelayTheme(appThemeId = "hermes-relay", themePreference = "dark") {
+            HermesRelayTheme(appThemeId = "hermes-relay") {
                 GitStateScreen(
                     viewModel = viewModel,
                     onScanningEnabledChange = {},
@@ -133,7 +133,7 @@ class GitWorkspaceScreenshotTest {
     @Test
     fun chatRailMatchesApprovedCompactTreatment() {
         compose.setContent {
-            HermesRelayTheme(appThemeId = "hermes-relay", themePreference = "dark") {
+            HermesRelayTheme(appThemeId = "hermes-relay") {
                 Box(
                     Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.background),
                 ) {

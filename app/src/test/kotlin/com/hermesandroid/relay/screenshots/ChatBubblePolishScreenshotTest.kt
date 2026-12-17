@@ -49,21 +49,21 @@ class ChatBubblePolishScreenshotTest {
     @get:Rule val compose = createComposeRule()
 
     @Test @Config(qualifiers = "w360dp-h800dp-xhdpi")
-    fun darkConversation() = capture("dark-conversation", "dark", 1f)
+    fun defaultConversation() = capture("default-conversation", "hermes-relay", 1f)
 
     @Test @Config(qualifiers = "w360dp-h800dp-xhdpi")
-    fun lightConversation() = capture("light-conversation", "light", 1f)
+    fun nousBlueConversation() = capture("nous-blue-conversation", "nous-blue", 1f)
 
     @Test @Config(qualifiers = "w320dp-h568dp-xhdpi")
-    fun narrowLargeText() = capture("narrow-large-text", "dark", 1.5f)
+    fun narrowLargeText() = capture("narrow-large-text", "hermes-relay", 1.5f)
 
     @Test @Config(qualifiers = "w720dp-h360dp-xhdpi")
-    fun landscape() = capture("landscape", "dark", 1f)
+    fun landscape() = capture("landscape", "hermes-relay", 1f)
 
     @Test @Config(qualifiers = "w360dp-h800dp-xhdpi")
     fun correctionAndTimeShareOneLine() {
         compose.setContent {
-            HermesRelayTheme(themePreference = "dark") {
+            HermesRelayTheme {
                 MessageBubble(correction(), animationEnabled = false)
             }
         }
@@ -77,7 +77,7 @@ class ChatBubblePolishScreenshotTest {
         assertEquals(1, layouts.single().lineCount)
     }
 
-    private fun capture(name: String, theme: String, scale: Float) {
+    private fun capture(name: String, themeId: String, scale: Float) {
         val card = HermesCard(
             type = HermesCard.BuiltInTypes.ASK_CLARIFY,
             title = "Hermes needs clarification",
@@ -95,7 +95,7 @@ class ChatBubblePolishScreenshotTest {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, scale)) {
-                HermesRelayTheme(themePreference = theme) {
+                HermesRelayTheme(appThemeId = themeId) {
                     LazyColumn(
                         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),

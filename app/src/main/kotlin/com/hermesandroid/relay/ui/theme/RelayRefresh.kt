@@ -35,19 +35,17 @@ import kotlin.math.roundToInt
 
 /**
  * Brand token façade. Every color is now a getter over [activePalette], which
- * `HermesRelayTheme` swaps to match the active [AppTheme] + light/dark mode.
+ * `HermesRelayTheme` swaps to match the active [AppTheme].
  * Because [activePalette] is snapshot-backed, every `RelayRefresh.X` read —
  * whether in composition or in a draw lambda — subscribes to it and recomposes
- * (or re-draws) when the theme changes. This is how the 150+ pre-existing call
- * sites became theme-reactive without edits, fixing the formerly hardcoded-dark
- * chat and Manage surfaces.
+ * (or re-draws) when the theme changes.
  *
  * New code should prefer [LocalBrand] for composition-correct scoping; this
  * façade is kept for the legacy `RelayRefresh.X` call sites.
  */
 object RelayRefresh {
     // Snapshot-backed so reads track theme changes. Set only by HermesRelayTheme.
-    private val activePaletteState = mutableStateOf(BrandPalettes.HermesDark)
+    private val activePaletteState = mutableStateOf(BrandPalettes.HermesLight)
     var activePalette: BrandPalette
         get() = activePaletteState.value
         set(value) { activePaletteState.value = value }

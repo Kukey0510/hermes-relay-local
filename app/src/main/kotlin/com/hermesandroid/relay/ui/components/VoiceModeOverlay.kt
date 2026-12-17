@@ -831,13 +831,8 @@ private fun VoiceMicButton(
         label = "micPulse",
     )
 
-    // Hardcoded vivid red for Listening AND Speaking. Material 3's dark-theme
-    // `colorScheme.error` role resolves to a soft pink (#F2B8B5) which reads
-    // as "pale" rather than "STOP" on a circular mic button — the universal
-    // "record/stop" language is a saturated red, so bypass the role and use
-    // Material Red 600. Speaking needs the same red because tapping it
-    // interrupts TTS; the old tertiary (green-ish) read as "playing" and
-    // users didn't realize they could stop the agent.
+    // Use saturated red on the mic button as the stop cue for listening and
+    // speaking. During speaking, the same button interrupts TTS.
     val containerColor = when (uiState.state) {
         VoiceState.Listening -> Color(0xFFE53935)
         VoiceState.Speaking -> Color(0xFFE53935)

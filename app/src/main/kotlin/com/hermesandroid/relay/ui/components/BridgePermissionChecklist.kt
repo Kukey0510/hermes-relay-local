@@ -476,7 +476,7 @@ private fun openNotificationListenerSettings(context: Context) {
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFF1A1A2E)
+@Preview(showBackground = true, backgroundColor = 0xFFF6F4FB)
 @Composable
 private fun BridgePermissionChecklistPreviewAllGranted() {
     MaterialTheme {
@@ -499,7 +499,7 @@ private fun BridgePermissionChecklistPreviewAllGranted() {
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFF1A1A2E)
+@Preview(showBackground = true, backgroundColor = 0xFFF6F4FB)
 @Composable
 private fun BridgePermissionChecklistPreviewNoneGranted() {
     MaterialTheme {

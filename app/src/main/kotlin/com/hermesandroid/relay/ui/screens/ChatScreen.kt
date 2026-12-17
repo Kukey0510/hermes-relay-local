@@ -9,7 +9,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.MutatePriority
-import com.hermesandroid.relay.ui.theme.LocalBrand
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.layout.onSizeChanged
@@ -2493,7 +2492,6 @@ fun ChatScreen(
     val hasLiveConversationSurface = messages.isNotEmpty() || isStreaming
     val isChatConnecting = chatConnectState == ChatConnectState.Connecting &&
         !hasLiveConversationSurface
-    val isDarkTheme = LocalBrand.current.isDark
 
 
         Box(modifier = Modifier.fillMaxSize()) {
@@ -4394,7 +4392,6 @@ fun ChatScreen(
                 voiceReady = voiceReady,
                 showVoiceHint = !voiceHintSeen && !conversationVoiceDockVisible,
                 onVoiceHintShown = { connectionViewModel.setVoiceHintSeen(true) },
-                isDarkTheme = isDarkTheme,
                 physicalEnterSends = physicalKeyboardEnterBehavior ==
                     PhysicalKeyboardEnterBehavior.SendMessage,
                 submitEnabled = pendingAttachments.none {

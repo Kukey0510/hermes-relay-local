@@ -708,7 +708,7 @@ sealed class Screen(
 
 @Composable
 internal fun SupervisedStartupLoadingScreen() {
-    HermesRelayTheme(themePreference = "dark") {
+    HermesRelayTheme {
         Box(
             modifier = Modifier
                 .fillMaxSize()

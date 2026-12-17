@@ -27,7 +27,7 @@ class ChatDebugDrawerScreenshotTest {
     fun initializationFailureShowsConfirmedConnectionAndActionableError() {
         var closed = false
         compose.setContent {
-            HermesRelayTheme(appThemeId = "hermes-relay", themePreference = "dark") {
+            HermesRelayTheme(appThemeId = "hermes-relay") {
                 ChatDebugDrawer(
                     profile = "Server Default", model = "gpt-5.6-sol", sessionId = "session-example",
                     gateway = true, signedIn = true, signInRequired = false,

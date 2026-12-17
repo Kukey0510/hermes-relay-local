@@ -44,7 +44,6 @@ class DataManager(
         private const val AUTH_PREFS_NAME = "hermes_companion_auth"
 
         private val KEY_SERVER_URL = stringPreferencesKey("server_url")
-        private val KEY_THEME = stringPreferencesKey("theme")
         private val KEY_ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
 
@@ -80,7 +79,7 @@ class DataManager(
         val serverUrl: String? = null, // legacy (v1 compat)
         val apiServerUrl: String? = null,
         val relayUrl: String? = null,
-        val theme: String = "auto",
+        val theme: String = LIGHT_APPEARANCE,
         val onboardingCompleted: Boolean = false,
         val connections: List<Connection> = emptyList(),
         val activeConnectionId: String? = null,

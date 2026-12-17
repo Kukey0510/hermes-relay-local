@@ -1291,8 +1291,6 @@
     <string name="appearance_language_russian">Русский</string>
     <string name="appearance_appearance">Внешний вид</string>
     <string name="appearance_light_dark">Светлая / Темная</string>
-    <string name="appearance_fixed_light">%1$s — это фиксированная светлая тема.</string>
-    <string name="appearance_fixed_dark">%1$s — это фиксированная темная тема. Переключитесь на Hermes Relay для управления светлой/темной темой.</string>
     <string name="appearance_font_size">Размер шрифта</string>
     <string name="appearance_font_preview">Аа  —  пример текста</string>
     <string name="appearance_font">Шрифт</string>
@@ -1326,9 +1324,6 @@
     <string name="appearance_done">Готово</string>
     <string name="appearance_preview_tip">Нажмите на состояние, чтобы предварительно просмотреть его; Приветствие/Готово воспроизводят однократные реакции. Отражает настройки скорости и стабилизации выше.</string>
     <string name="appearance_remove_pet_cd">Удалить %1$s</string>
-    <string name="appearance_theme_auto">Авто</string>
-    <string name="appearance_theme_light">Светлая</string>
-    <string name="appearance_theme_dark">Тёмная</string>
     <string name="appearance_font_small">Маленький</string>
     <string name="appearance_font_normal">Нормальный</string>
     <string name="appearance_font_large">Большой</string>
@@ -2967,9 +2962,7 @@
     <string name="voice_overlay_engine_hermes">Голос Гермеса</string>
     <string name="voice_overlay_engine_placeholder">Голосовой движок ...</string>
     <string name="theme_hermes_relay">Hermes Relay</string>
-    <string name="theme_hermes_relay_desc">Фирменный электрико-синий бренд — следует за светлым/темным</string>
     <string name="theme_hermes_teal">Гермес Теал</string>
-    <string name="theme_hermes_teal_desc">Классический темно-бирюзовый — каноничный вид Гермеса</string>
     <string name="theme_nous_blue">Нус Блю</string>
     <string name="theme_nous_blue_desc">Светлый режим — яркие синие акценты Нус на кремовом фоне</string>
     <string name="theme_midnight">Полночь</string>
@@ -2979,7 +2972,6 @@
     <string name="theme_mono">Моно</string>
     <string name="theme_mono_desc">Чистая градация серого — минимализм и фокус</string>
     <string name="theme_cyberpunk">Киберпанк</string>
-    <string name="theme_cyberpunk_desc">Неоновый зелёный на чёрном — матричный терминал</string>
     <string name="theme_rose">Розе</string>
     <string name="theme_rose_desc">Мягкий розовый и тёплый слоновая кость — мягко для глаз</string>
     <string name="chat_slash_new">Начать новый сеанс</string>
@@ -4222,10 +4214,6 @@
     <string name="custom_theme_text">Текст</string>
     <string name="custom_theme_hex">Цвет HEX</string>
     <string name="custom_theme_apply_color">Применить цвет</string>
-    <string name="custom_theme_mode">Режим</string>
-    <string name="custom_theme_fixed_dark">%1$s поддерживает только темный режим.</string>
-    <string name="custom_theme_fixed_light">%1$s поддерживает только светлый режим.</string>
-    <string name="custom_theme_mode_summary">Выберите светлый или тёмный режим. Для авто нужны отдельные светлая и тёмная палитры.</string>
     <string name="custom_theme_style_summary">Форма сохраняется в этой теме. Типографика следует общей настройке шрифта приложения.</string>
     <string name="custom_theme_preview_name">Предпросмотр · %1$s</string>
     <string name="custom_theme_preview_user">Покажи, как выглядит эта тема.</string>

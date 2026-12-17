@@ -36,14 +36,14 @@ import org.robolectric.annotation.GraphicsMode
 class MessageDeliveryContrastTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun darkUserBubblesUseContrastingDeliveryText() = verifyDeliveryColors("dark")
-    @Test fun lightUserBubblesUseContrastingDeliveryText() = verifyDeliveryColors("light")
+    @Test fun defaultUserBubblesUseContrastingDeliveryText() = verifyDeliveryColors("hermes-relay")
+    @Test fun nousBlueUserBubblesUseContrastingDeliveryText() = verifyDeliveryColors("nous-blue")
 
-    private fun verifyDeliveryColors(theme: String) {
+    private fun verifyDeliveryColors(themeId: String) {
         var foreground = Color.Unspecified
         var background = Color.Unspecified
         compose.setContent {
-            HermesRelayTheme(themePreference = theme) {
+            HermesRelayTheme(appThemeId = themeId) {
                 foreground = MaterialTheme.colorScheme.onPrimary
                 background = MaterialTheme.colorScheme.primary
                 Surface(Modifier.fillMaxSize()) {
@@ -76,6 +76,6 @@ class MessageDeliveryContrastTest {
                 .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
             assertEquals("Delivery label must use the user bubble foreground: $label", foreground, layouts.single().layoutInput.style.color)
         }
-        compose.onRoot().captureRoboImage("build/ui-evidence/message-delivery-$theme.png")
+        compose.onRoot().captureRoboImage("build/ui-evidence/message-delivery-$themeId.png")
     }
 }

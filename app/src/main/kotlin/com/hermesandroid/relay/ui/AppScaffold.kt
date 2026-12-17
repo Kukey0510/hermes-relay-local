@@ -639,7 +639,6 @@ internal fun AppScaffold() {
     // The same decoded emission that releases splash readiness owns the first
     // real frame; individual settings flows can hydrate independently later.
     val appearance by connectionViewModel.appearance.collectAsState()
-    val themePreference = appearance.themePreference
     val appThemeId = appearance.appThemeId
     val fontScale = appearance.fontScale
     val appFontId = appearance.appFontId
@@ -659,7 +658,6 @@ internal fun AppScaffold() {
         policy = supervisedPolicy,
         parentAccessUnlocked = parentAccessForCurrentRoute,
         globalAppThemeId = appThemeId,
-        globalThemePreference = themePreference,
     )
     val supervisedAppearanceLocked = supervisedPolicy.enabled && !parentAccessForCurrentRoute
 
@@ -817,7 +815,6 @@ internal fun AppScaffold() {
         )
     HermesRelayTheme(
         appThemeId = resolvedTheme.appThemeId,
-        themePreference = resolvedTheme.themePreference,
         fontScale = fontScale,
         appFontId = appFontId,
         accentHex = appearanceAccent.takeIf { resolvedTheme.useGlobalCustomTheme },
@@ -1427,8 +1424,8 @@ internal fun AppScaffold() {
         // instantiating the entire BridgeViewModel (with its many side-
         // effectful init blocks) just to peek at two StateFlows.
         // Key the remembers off applicationContext (process-stable) instead
-        // of LocalContext.current (changes on rotation, dark-mode swap,
-        // locale change). Keying off a transient context would re-construct
+        // of LocalContext.current (changes on rotation and locale updates).
+        // Keying off a transient context would re-construct
         // the repos — and their DataStore handles — on every config change.
         val bridgeAppCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
         val bridgePrefsRepo = remember(bridgeAppCtx) { BridgePreferencesRepository(bridgeAppCtx) }

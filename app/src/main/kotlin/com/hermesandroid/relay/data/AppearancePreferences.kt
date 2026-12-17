@@ -13,8 +13,14 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
+internal const val LIGHT_APPEARANCE = "light"
+
+/** Normalize every value stored under the legacy appearance preference. */
+@Suppress("UNUSED_PARAMETER")
+internal fun normalizePreference(raw: String?): String = LIGHT_APPEARANCE
+
 internal data class PersistedAppearance(
-    val themePreference: String = "auto",
+    val themePreference: String = LIGHT_APPEARANCE,
     val appThemeId: String = AppThemes.DEFAULT_ID,
     val accentHex: String? = null,
     val shapeId: String = AppearanceShape.DEFAULT.id,
@@ -44,9 +50,7 @@ internal object AppearancePreferences {
         val customTheme = CustomThemePreset.idFromAppTheme(requestedThemeId)
             ?.let { id -> customThemes.firstOrNull { it.id == id } }
         return PersistedAppearance(
-            themePreference = preferences[themeKey]
-                ?.takeIf { it == "auto" || it == "light" || it == "dark" }
-                ?: "auto",
+            themePreference = normalizePreference(preferences[themeKey]),
             appThemeId = customTheme?.appThemeId ?: AppThemes.byId(requestedThemeId).id,
             accentHex = normalizeAccentHex(preferences[accentKey]),
             shapeId = AppearanceShape.fromId(preferences[shapeKey]).id,
@@ -64,13 +68,13 @@ internal object AppearancePreferences {
     fun decodeCustomThemes(raw: String?): List<CustomThemePreset> = raw
         ?.let { runCatching { json.decodeFromString(serializer, it) }.getOrNull() }
         .orEmpty()
-        .mapNotNull { it.normalized() }
+        .mapNotNull { it.normalized()?.withLightSurfaces() }
         .distinctBy { it.id }
         .take(CustomThemePreset.MAX_PRESETS)
 
     fun encodeCustomThemes(themes: List<CustomThemePreset>): String = json.encodeToString(
         serializer,
-        themes.mapNotNull { it.normalized() }
+        themes.mapNotNull { it.normalized()?.withLightSurfaces() }
             .distinctBy { it.id }
             .take(CustomThemePreset.MAX_PRESETS),
     )
@@ -79,8 +83,8 @@ internal object AppearancePreferences {
         current: List<CustomThemePreset>,
         preset: CustomThemePreset,
     ): List<CustomThemePreset>? {
-        val normalized = preset.normalized() ?: return null
-        val safeCurrent = current.mapNotNull { it.normalized() }
+        val normalized = preset.normalized()?.withLightSurfaces() ?: return null
+        val safeCurrent = current.mapNotNull { it.normalized()?.withLightSurfaces() }
             .distinctBy { it.id }
             .take(CustomThemePreset.MAX_PRESETS)
         val existingIndex = safeCurrent.indexOfFirst { it.id == normalized.id }

@@ -65,7 +65,7 @@ class ProfileIdentityScreenshotTest {
         every { vm.serverDefaultDisplayProfile } returns MutableStateFlow(agent)
         val selected = mutableStateOf<Profile?>(null)
         compose.setContent {
-            HermesRelayTheme(appThemeId = "hermes-relay", themePreference = "dark") {
+            HermesRelayTheme(appThemeId = "hermes-relay") {
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
                     ProfileSwitcherSheet(vm, listOf(Profile("default", "root-model"), agent), selected.value,
                         selected.value ?: agent, ProfilePresentation(), false, true, { selected.value = it }, {}, {})

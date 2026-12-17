@@ -54,7 +54,7 @@ class OnboardingCompactScreenshotTest {
         CompositionLocalProvider(
             LocalDensity provides Density(base.density, fontScale = fontScale)
         ) {
-            HermesRelayTheme(appThemeId = "hermes-relay", themePreference = "dark") {
+            HermesRelayTheme(appThemeId = "hermes-relay") {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
