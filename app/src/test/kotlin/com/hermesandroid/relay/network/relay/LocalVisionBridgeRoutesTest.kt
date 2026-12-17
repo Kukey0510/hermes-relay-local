@@ -10,6 +10,7 @@ import io.mockk.mockk
 import java.io.ByteArrayInputStream
 import java.io.File
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -165,6 +166,24 @@ class LocalVisionBridgeRoutesTest {
         assertEquals(200, unrestricted.status)
         assertEquals(JsonPrimitive("A"), unrestricted.payload["page"])
         assertDetection("jc", "A", "pages_jc")
+    }
+
+    @Test fun ocrRejectsInvalidChecksBeforeCapture() = runTest {
+        val body = Json.parseToJsonElement("""{"op":"ocr","expect":["前往活动"]}""") as JsonObject
+        val result = LocalVisionBridgeRoutes.handle(null, context, body)
+        assertEquals(400, result.status)
+        assertEquals(JsonPrimitive("invalid_ocr_check"), result.payload["error"])
+    }
+
+    @Test fun ocrReportsAnEmptyReadWhenTheAreaIsOutsideTheFrame() = runTest {
+        val body = Json.parseToJsonElement(
+            """{"op":"ocr","game":"bb","area":[1020,880,412,110],"expect":["前往活动"],"min":0.6}""",
+        ) as JsonObject
+        val result = LocalVisionBridgeRoutes.handle(capture, context, body)
+        assertEquals(200, result.status)
+        assertEquals(JsonPrimitive(true), result.payload["ok"])
+        assertEquals(JsonArray(emptyList()), result.payload["lines"])
+        assertEquals(JsonPrimitive(false), result.payload["matched"])
     }
 
     private suspend fun assertDetection(game: String?, page: String, spec: String, source: String = "hot") {

@@ -57,6 +57,8 @@
 
 # sherpa-onnx JNI resolves Kotlin configuration classes and fields by name.
 -keep class com.k2fsa.sherpa.onnx.** { *; }
+# ONNX Runtime JNI also resolves its Java classes and members by name.
+-keep class ai.onnxruntime.** { *; }
 
 # ── General ──────────────────────────────────────────────────────────
 -keepattributes SourceFile,LineNumberTable

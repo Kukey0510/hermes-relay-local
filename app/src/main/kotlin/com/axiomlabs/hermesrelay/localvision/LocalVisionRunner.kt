@@ -22,6 +22,7 @@ class LocalVisionRunner(
     private val specStore: LocalVisionSpecStore = LocalVisionSpecStore(),
 ) {
     private val appContext = context.applicationContext
+    private val ocr = OcrEngine(appContext)
 
     init {
         require(game == null || isValidLocalVisionGame(game)) { "invalid game" }
@@ -49,12 +50,15 @@ class LocalVisionRunner(
                 PageDetector(
                     selection.pages,
                     LocalVisionTemplateLoader(appContext, hotReloadDir, game) { usedTemplateFallback.set(true) },
+                    ocr = ocr,
                 ),
                 source,
                 selection.spec,
                 usedTemplateFallback,
             )
         }.getOrNull()
+
+    internal fun recognize(image: RgbImage, area: Rect): List<OcrLine> = ocr.recognize(image, area)
 
     fun detect(image: RgbImage, only: Set<String> = emptySet()): LocalVisionResult {
         val started = SystemClock.elapsedRealtimeNanos()

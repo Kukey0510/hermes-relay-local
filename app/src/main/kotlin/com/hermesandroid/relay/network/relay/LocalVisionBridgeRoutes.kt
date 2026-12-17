@@ -7,6 +7,7 @@ import com.axiomlabs.hermesrelay.localvision.FrameArchive
 import com.axiomlabs.hermesrelay.localvision.LocalVisionRunner
 import com.axiomlabs.hermesrelay.localvision.LocalVisionResult
 import com.axiomlabs.hermesrelay.localvision.LocalVisionSpecStore
+import com.axiomlabs.hermesrelay.localvision.PageSpecParser
 import com.axiomlabs.hermesrelay.localvision.RgbImage
 import com.axiomlabs.hermesrelay.localvision.isValidLocalVisionGame
 import com.axiomlabs.hermesrelay.localvision.localVisionPageFiles
@@ -77,6 +78,13 @@ object LocalVisionBridgeRoutes {
         if (gameValue != null && (gameValue !is JsonPrimitive || !gameValue.isString ||
                 !isValidLocalVisionGame(gameValue.content))) return error(400, "invalid_game")
         val game = (gameValue as? JsonPrimitive)?.content
+        val ocrCheck = if ((body["op"] as? JsonPrimitive)?.content == "ocr") {
+            try {
+                PageSpecParser.parseOcrCheck(body.toString())
+            } catch (_: IllegalArgumentException) {
+                return error(400, "invalid_ocr_check")
+            }
+        } else null
         val onlyValue = body["only"]
         val only = if (onlyValue == null) {
             emptySet()
@@ -109,6 +117,22 @@ object LocalVisionBridgeRoutes {
             )
         }
         val capturedAt = SystemClock.elapsedRealtime()
+        if (ocrCheck != null) {
+            val lines = appContext?.let { runnerFor(it, game).recognize(image, ocrCheck.area) }.orEmpty()
+            val matched = ocrCheck.matches(lines)
+            val matchMs = SystemClock.elapsedRealtime() - capturedAt
+            return Result(200, buildJsonObject {
+                put("ok", true)
+                put("lines", buildJsonArray {
+                    for (line in lines) add(buildJsonObject {
+                        put("text", line.text)
+                        put("score", line.score)
+                    })
+                })
+                put("matched", matched)
+                put("match_ms", matchMs)
+            })
+        }
         val detection = appContext?.let { ctx ->
             detect(ctx, image, game, only)
         }

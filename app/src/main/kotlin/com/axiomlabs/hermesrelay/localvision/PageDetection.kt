@@ -20,15 +20,30 @@ data class ColorPageCheck(val area: Rect, val expect: IntArray, val tol: Int, va
 
 data class TemplatePageCheck(val file: String, val area: Rect, val min: Double, val ignore: List<Rect> = emptyList()) : PageCheck
 
+data class OcrPageCheck(val area: Rect, val expect: List<String>, val min: Double = 0.5) : PageCheck {
+    private val patterns = expect.map(::Regex)
+
+    internal fun matches(lines: List<OcrLine>): Boolean = lines.any { line ->
+        line.score >= min && patterns.any { it.containsMatchIn(line.text) }
+    }
+}
+
 data class UnknownPageCheck(val type: String) : PageCheck
 
 interface TemplateLoader { fun load(name: String): GrayImage? }
 
-class PageDetector(
+class PageDetector internal constructor(
     private val spec: PageSpec,
     private val loader: TemplateLoader,
     private val templateCache: MutableMap<String, GrayImage> = mutableMapOf(),
+    private val ocr: OcrEngine? = null,
 ) {
+    constructor(
+        spec: PageSpec,
+        loader: TemplateLoader,
+        templateCache: MutableMap<String, GrayImage> = mutableMapOf(),
+    ) : this(spec, loader, templateCache, ocr = null)
+
     fun detect(img: RgbImage, only: Set<String> = emptySet()): String =
         detectMatch(img, only)?.key ?: "other"
 
@@ -47,6 +62,7 @@ class PageDetector(
                         }
                         template != null && TemplateMatcher(template).find(gray, check.area, check.min, ignore = check.ignore).found
                     }
+                    is OcrPageCheck -> ocr != null && check.matches(ocr.recognize(img, check.area))
                     is UnknownPageCheck -> false
                 }
                 if (matched) hits++
@@ -102,7 +118,30 @@ object PageSpecParser {
                 number(value["min"]).toDouble(),
                 ignore(value),
             )
+            "ocr" -> parseOcrCheck(value)
             else -> UnknownPageCheck(type)
+        }
+    }
+
+    internal fun parseOcrCheck(json: String): OcrPageCheck =
+        parseOcrCheck(JsonParser(json).parse() as? Map<*, *> ?: invalid())
+
+    private fun parseOcrCheck(value: Map<*, *>): OcrPageCheck {
+        val coordinates = value["area"] as? List<*> ?: invalid()
+        if (coordinates.size != 4) invalid()
+        val (x, y, w, h) = coordinates.map {
+            val number = it as? Long ?: invalid()
+            if (number !in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) invalid()
+            number.toInt()
+        }
+        val expect = (value["expect"] as? List<*>)?.takeIf { it.isNotEmpty() } ?: invalid()
+        val patterns = expect.map { it as? String ?: invalid() }
+        val min = if ("min" in value) number(value["min"]).toDouble() else 0.5
+        if (!min.isFinite()) invalid()
+        return try {
+            OcrPageCheck(Rect(x, y, w, h), patterns, min)
+        } catch (_: IllegalArgumentException) {
+            invalid()
         }
     }
 
