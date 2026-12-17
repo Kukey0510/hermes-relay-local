@@ -70,10 +70,11 @@ import org.intellij.markdown.flavours.gfm.GFMTokenTypes.TABLE_SEPARATOR
 fun MarkdownContent(
     content: String,
     textColor: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    truncateLongContent: Boolean = true,
 ) {
     ConfiguredMarkdownContent(
-        content = markdownRenderWindow(content),
+        content = if (truncateLongContent) markdownRenderWindow(content) else content,
         textColor = textColor,
         modifier = modifier,
     )

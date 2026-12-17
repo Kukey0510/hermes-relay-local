@@ -52,11 +52,28 @@ internal data class PanelIdea(
     val id: JsonPrimitive,
     val title: String,
     val status: String,
+    val artifacts: List<String> = emptyList(),
 ) {
     init {
         require(id !is JsonNull)
     }
 }
+
+internal fun groupPanelIdeasByStatus(ideas: List<PanelIdea>): Map<String, List<PanelIdea>> =
+    ideas.groupBy { it.status }
+
+@Serializable
+internal data class PanelIdeaDetail(
+    val id: String,
+    val code: String,
+    val title: String,
+    val status: String,
+    val description: String,
+    val artifacts: List<PanelIdeaArtifact> = emptyList(),
+)
+
+@Serializable
+internal data class PanelIdeaArtifact(val name: String, val content: String)
 
 @Serializable
 internal data class PanelTag(val name: String, val count: Int)

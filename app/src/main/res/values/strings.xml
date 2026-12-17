@@ -4720,6 +4720,8 @@
     <string name="project_reminder_due">Due reminder</string>
     <string name="project_reminder_permission">Allow notifications in Android settings to receive memo reminders.</string>
     <string name="tab_info_load">Load data</string>
+    <string name="tab_info_load_all">Fetch all info manually</string>
+    <string name="tab_info_load_hint">Use the button on the right to fetch all info.</string>
     <string name="tab_info_retry">Retry</string>
     <string name="tab_info_quota_empty">No quota data available.</string>
     <string name="tab_info_quota">Quota</string>
@@ -4735,8 +4737,11 @@
     <string name="tab_info_this_month">This month</string>
     <string name="tab_info_plan">Plan: %1$s</string>
     <string name="tab_info_quota_window">%1$s · %2$d%% remaining · Resets %3$s</string>
+    <string name="tab_info_quota_next_reset">/ Following reset %1$s</string>
     <string name="tab_info_idea_details">#%1$s · %2$s</string>
+    <string name="tab_info_idea_group">%1$s · %2$d</string>
     <string name="tab_info_tag_count">%1$d</string>
+    <string name="tab_info_session_copied">Session ID copied.</string>
     <string name="tab_settings">Settings</string>
     <string name="scripts_title">Game scripts</string>
     <string name="scripts_refresh">Refresh scripts</string>

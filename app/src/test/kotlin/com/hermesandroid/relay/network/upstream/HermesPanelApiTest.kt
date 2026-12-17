@@ -89,6 +89,30 @@ class HermesPanelApiTest {
     }
 
     @Test
+    fun ideaDetailUsesAnEncodedIdSegmentAndPreservesMarkdown() = runTest {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody(
+                """{"id":"group/idea?","code":"p5-jc","title":"Example","status":"active","description":"Notes","artifacts":[{"name":"spec.md","content":"# Spec\n\n````md\n```\ncode\n```\n````"}]}""",
+            ))
+            server.enqueue(MockResponse().setBody(
+                """{"id":"empty","code":"p6","title":"Empty","status":"active","description":"","artifacts":[]}""",
+            ))
+            val api = HermesApiClient(server.url("/base/").toString(), "test-key")
+
+            val detail = api.getPanelIdeaDetail("group/idea?").getOrThrow()
+            assertEquals("group/idea?", detail.id)
+            assertEquals("p5-jc", detail.code)
+            assertEquals("Notes", detail.description)
+            assertEquals(PanelIdeaArtifact("spec.md", "# Spec\n\n````md\n```\ncode\n```\n````"), detail.artifacts.single())
+            val request = requireNotNull(server.takeRequest(2, TimeUnit.SECONDS))
+            assertEquals("GET", request.method)
+            assertEquals("/base/panel/ideas/group%2Fidea%3F", request.path)
+            assertEquals("Bearer test-key", request.getHeader("Authorization"))
+            assertTrue(api.getPanelIdeaDetail("empty").getOrThrow().artifacts.isEmpty())
+        }
+    }
+
+    @Test
     fun panelReadsDistinguishMissingSlicesAndHttpErrorsFromEmptyLists() = runTest {
         MockWebServer().use { server ->
             // A provider whose usage script failed: the gateway keeps 200 and nulls the slice.

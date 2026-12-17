@@ -1,80 +1,99 @@
 package com.hermesandroid.relay.ui.screens
 
+import android.content.ClipData
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.hermesandroid.relay.R
 import com.hermesandroid.relay.network.upstream.HermesApiClient
 import com.hermesandroid.relay.network.upstream.PanelIdea
+import com.hermesandroid.relay.network.upstream.PanelIdeaDetail
 import com.hermesandroid.relay.network.upstream.PanelQuota
 import com.hermesandroid.relay.network.upstream.PanelQuotaWindow
-import com.hermesandroid.relay.network.upstream.PanelTag
-import kotlinx.coroutines.CoroutineScope
+import com.hermesandroid.relay.network.upstream.SessionTag
+import com.hermesandroid.relay.network.upstream.TagSession
+import com.hermesandroid.relay.network.upstream.groupPanelIdeasByStatus
+import com.hermesandroid.relay.ui.components.MarkdownContent
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun InfoScreen(apiClient: () -> HermesApiClient?) {
     val scope = rememberCoroutineScope()
     val quota = remember { PanelTabState<PanelQuota>() }
     val ideas = remember { PanelTabState<List<PanelIdea>>() }
-    val tags = remember { PanelTabState<List<PanelTag>>() }
-    var selected by rememberSaveable { mutableStateOf(0) }
+    val tags = remember { PanelTabState<List<SessionTag>>() }
+    val expandedTags = remember { mutableStateMapOf<String, Boolean>() }
+    var selected by rememberSaveable { mutableIntStateOf(0) }
+    var loading by remember { mutableStateOf(false) }
+    var openIdea by remember { mutableStateOf<PanelIdea?>(null) }
 
-    val loadQuota = { quota.load(scope) { apiClient()?.getPanelQuota() } }
-    val loadIdeas = { ideas.load(scope) { apiClient()?.getPanelIdeas() } }
-    val loadTags = { tags.load(scope) { apiClient()?.getPanelTags() } }
-    val tabs = listOf(
-        R.string.tab_info_quota to loadQuota,
-        R.string.tab_info_ideas to loadIdeas,
-        R.string.tab_info_tags to loadTags,
-    )
+    val tabs = listOf(R.string.tab_info_quota, R.string.tab_info_ideas, R.string.tab_info_tags)
 
-    Column(Modifier.fillMaxSize()) {
-        PrimaryTabRow(selectedTabIndex = selected) {
-            tabs.forEachIndexed { index, (label, load) ->
-                Tab(
-                    selected = selected == index,
-                    onClick = {
-                        selected = index
-                        load()
-                    },
-                    text = { Text(stringResource(label)) },
-                )
-            }
-        }
-
+    Row(Modifier.fillMaxSize()) {
         key(selected) {
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 when (selected) {
-                    0 -> panelContent(quota, loadQuota) { value ->
+                    0 -> panelContent(quota, loading) { value ->
                         item {
                             if (value.hasQuotaData()) {
                                 QuotaDetails(value)
@@ -83,77 +102,265 @@ internal fun InfoScreen(apiClient: () -> HermesApiClient?) {
                             }
                         }
                     }
-                    1 -> panelContent(ideas, loadIdeas) { rows ->
+                    1 -> panelContent(ideas, loading) { rows ->
                         if (rows.isEmpty()) item { Text(stringResource(R.string.tab_info_ideas_empty)) }
-                        items(rows) { idea ->
-                            ListItem(
-                                headlineContent = { Text(idea.title) },
-                                supportingContent = {
-                                    Text(stringResource(R.string.tab_info_idea_details, idea.id.content, idea.status))
-                                },
-                            )
+                        for ((status, group) in groupPanelIdeasByStatus(rows)) {
+                            item {
+                                Text(
+                                    stringResource(R.string.tab_info_idea_group, status, group.size),
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                            }
+                            items(group) { idea ->
+                                val artifact = idea.artifacts.firstOrNull()
+                                    ?.substringAfterLast('/')?.substringAfterLast('\\')
+                                ListItem(
+                                    modifier = Modifier.clickable(role = Role.Button) { openIdea = idea },
+                                    headlineContent = { Text(idea.title) },
+                                    supportingContent = if (artifact != null) {
+                                        { Text(artifact, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                                    } else {
+                                        null
+                                    },
+                                )
+                            }
                         }
                     }
-                    2 -> panelContent(tags, loadTags) { rows ->
+                    2 -> panelContent(tags, loading) { rows ->
                         if (rows.isEmpty()) item { Text(stringResource(R.string.tab_info_tags_empty)) }
-                        items(rows) { tag ->
-                            ListItem(
-                                headlineContent = { Text(tag.name) },
-                                trailingContent = { Text(stringResource(R.string.tab_info_tag_count, tag.count)) },
-                            )
+                        for (tag in rows) {
+                            val expanded = expandedTags[tag.name] == true
+                            item { TagHeader(tag, expanded) { expandedTags[tag.name] = !expanded } }
+                            if (expanded) {
+                                tag.note?.takeIf { it.isNotBlank() }?.let { note ->
+                                    item { Text(note, style = MaterialTheme.typography.bodyMedium) }
+                                }
+                                items(tag.sessions) { session -> TagSessionRow(session) }
+                            }
                         }
                     }
                 }
             }
         }
+
+        Column(
+            Modifier.width(112.dp).fillMaxHeight().padding(horizontal = 4.dp, vertical = 8.dp),
+        ) {
+            Column(Modifier.selectableGroup()) {
+                tabs.forEachIndexed { index, label ->
+                    InfoTab(label, selected == index) { selected = index }
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Button(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                enabled = !loading,
+                onClick = {
+                    if (!loading) {
+                        loading = true
+                        scope.launch {
+                            try {
+                                val client = apiClient()
+                                coroutineScope {
+                                    launch { quota.load { client?.getPanelQuota() } }
+                                    launch { ideas.load { client?.getPanelIdeas() } }
+                                    launch { tags.load { client?.getSessionTags() } }
+                                }
+                            } finally {
+                                loading = false
+                            }
+                        }
+                    }
+                },
+            ) {
+                Text(
+                    stringResource(if (loading) R.string.tab_info_loading else R.string.tab_info_load_all),
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+    }
+
+    openIdea?.let { idea ->
+        key(idea.id) {
+            IdeaDetailDialog(idea, apiClient) { openIdea = null }
+        }
     }
 }
 
-private class PanelTabState<T> {
-    var loading by mutableStateOf(false)
+@Composable
+private fun InfoTab(label: Int, selected: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            .clip(MaterialTheme.shapes.medium)
+            .background(if (selected) colors.secondaryContainer else colors.surface)
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            stringResource(label),
+            color = if (selected) colors.onSecondaryContainer else colors.onSurface,
+            style = MaterialTheme.typography.labelLarge,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+private class PanelTabState<T : Any> {
+    var value by mutableStateOf<T?>(null)
         private set
-    var unavailable by mutableStateOf(false)
-        private set
-    var result by mutableStateOf<Result<T>?>(null)
+    var error by mutableStateOf<Int?>(null)
         private set
 
-    fun load(scope: CoroutineScope, fetch: suspend () -> Result<T>?) {
-        if (loading || result?.isSuccess == true) return
-        loading = true
-        unavailable = false
-        result = null
-        scope.launch {
-            try {
-                result = fetch()
-                unavailable = result == null
-            } finally {
-                loading = false
-            }
+    suspend fun load(fetch: suspend () -> Result<T>?) {
+        error = null
+        val result = fetch()
+        if (result == null) {
+            error = R.string.tab_info_no_connection
+        } else {
+            result.fold(
+                onSuccess = { value = it },
+                onFailure = { error = R.string.tab_info_error },
+            )
         }
     }
 }
 
 private fun <T : Any> LazyListScope.panelContent(
     state: PanelTabState<T>,
-    load: () -> Unit,
+    loading: Boolean,
     content: LazyListScope.(T) -> Unit,
 ) {
-    val result = state.result?.getOrNull()
-    if (result != null) {
-        content(result)
-    } else if (state.loading) {
-        item { Text(stringResource(R.string.tab_info_loading)) }
-    } else {
+    val error = state.error
+    if (error != null) item { Text(stringResource(error), color = MaterialTheme.colorScheme.error) }
+    val value = state.value
+    if (value != null) {
+        content(value)
+    } else if (error == null) {
         item {
-            val error = when {
-                state.unavailable -> R.string.tab_info_no_connection
-                state.result?.isFailure == true -> R.string.tab_info_error
-                else -> null
+            Text(stringResource(if (loading) R.string.tab_info_loading else R.string.tab_info_load_hint))
+        }
+    }
+}
+
+@Composable
+private fun TagHeader(tag: SessionTag, expanded: Boolean, onToggle: () -> Unit) {
+    val count = stringResource(R.string.tab_info_tag_count, tag.sessions.size)
+    val summary = remember(tag.note) {
+        tag.note?.trim()?.takeIf { it.isNotEmpty() }?.replace(Regex("\\s+"), " ")
+    }
+    ListItem(
+        modifier = Modifier.clickable(
+            onClickLabel = stringResource(if (expanded) R.string.stats_collapse else R.string.stats_expand),
+            role = Role.Button,
+            onClick = onToggle,
+        ),
+        headlineContent = {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(tag.name, Modifier.weight(2f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("· $count", maxLines = 1)
+                if (summary != null) {
+                    Text("· $summary", Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
-                Button(onClick = load) {
-                    Text(stringResource(if (error == null) R.string.tab_info_load else R.string.tab_info_retry))
+        },
+        trailingContent = {
+            Icon(if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null)
+        },
+    )
+}
+
+@Composable
+private fun TagSessionRow(session: TagSession) {
+    val clipboard = LocalClipboard.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val copyLabel = stringResource(R.string.chat_copy_session_id)
+    val copiedMessage = stringResource(R.string.tab_info_session_copied)
+    ListItem(
+        headlineContent = { Text(session.title ?: session.sessionId) },
+        trailingContent = {
+            IconButton(onClick = {
+                scope.launch {
+                    clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(copyLabel, session.sessionId)))
+                    Toast.makeText(context, copiedMessage, Toast.LENGTH_SHORT).show()
+                }
+            }) {
+                Icon(Icons.Filled.ContentCopy, contentDescription = copyLabel)
+            }
+        },
+    )
+}
+
+@Composable
+private fun IdeaDetailDialog(
+    idea: PanelIdea,
+    apiClient: () -> HermesApiClient?,
+    onDismiss: () -> Unit,
+) {
+    val state = remember { PanelTabState<PanelIdeaDetail>() }
+    var attempt by remember { mutableIntStateOf(0) }
+    LaunchedEffect(attempt) { state.load { apiClient()?.getPanelIdeaDetail(idea.id.content) } }
+
+    val detail = state.value
+    val error = state.error
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            modifier = Modifier.padding(12.dp).widthIn(max = 840.dp).fillMaxWidth().fillMaxHeight(0.9f),
+            shape = MaterialTheme.shapes.large,
+        ) {
+            Column {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        detail?.title ?: idea.title,
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.common_close))
+                    }
+                }
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    when {
+                        detail != null -> {
+                            item {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(stringResource(R.string.tab_info_idea_details, detail.id, detail.status))
+                                    if (detail.code.isNotBlank()) Text(detail.code)
+                                    if (detail.description.isNotBlank()) Text(detail.description)
+                                }
+                            }
+                            items(detail.artifacts) { artifact ->
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(artifact.name, style = MaterialTheme.typography.titleMedium)
+                                    MarkdownContent(
+                                        content = artifact.content,
+                                        textColor = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        truncateLongContent = false,
+                                    )
+                                }
+                            }
+                        }
+                        error != null -> item {
+                            Column {
+                                Text(stringResource(error), color = MaterialTheme.colorScheme.error)
+                                TextButton(onClick = { attempt++ }) { Text(stringResource(R.string.tab_info_retry)) }
+                            }
+                        }
+                        else -> item { Text(stringResource(R.string.tab_info_loading)) }
+                    }
                 }
             }
         }
@@ -191,7 +398,7 @@ private fun QuotaWindow(label: Int, window: PanelQuotaWindow?) {
                 stringResource(label),
                 window.remainingPercent,
                 window.resetsAt ?: "--",
-            )
+            ) + (window.nextReset?.let { " " + stringResource(R.string.tab_info_quota_next_reset, it) } ?: "")
         },
     )
 }

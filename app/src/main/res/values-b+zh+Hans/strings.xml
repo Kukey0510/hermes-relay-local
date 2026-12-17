@@ -4586,6 +4586,8 @@
     <string name="project_reminder_due">到期提醒</string>
     <string name="project_reminder_permission">请在 Android 设置中允许通知，以接收到期提醒。</string>
     <string name="tab_info_load">加载数据</string>
+    <string name="tab_info_load_all">手动获取全部信息</string>
+    <string name="tab_info_load_hint">点击右侧按钮获取全部信息。</string>
     <string name="tab_info_retry">重试</string>
     <string name="tab_info_quota_empty">暂无额度数据。</string>
     <string name="tab_info_quota">额度</string>
@@ -4601,8 +4603,11 @@
     <string name="tab_info_this_month">本月</string>
     <string name="tab_info_plan">套餐：%1$s</string>
     <string name="tab_info_quota_window">%1$s · 剩余 %2$d%% · 重置于 %3$s</string>
+    <string name="tab_info_quota_next_reset">／下下次 %1$s</string>
     <string name="tab_info_idea_details">#%1$s · %2$s</string>
+    <string name="tab_info_idea_group">%1$s · %2$d</string>
     <string name="tab_info_tag_count">%1$d</string>
+    <string name="tab_info_session_copied">已复制会话 ID。</string>
     <string name="tab_settings">设置</string>
     <string name="scripts_title">游戏脚本</string>
     <string name="scripts_refresh">刷新脚本</string>

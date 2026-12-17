@@ -524,6 +524,16 @@ class HermesApiClient(
     internal suspend fun getPanelIdeas(): Result<List<PanelIdea>> =
         getPanel("/panel/ideas") { json.decodePanelList<PanelIdea>(it, "items") }
 
+    internal suspend fun getPanelIdeaDetail(id: String): Result<PanelIdeaDetail> {
+        val path = "/panel/ideas"
+        return requestPanel(path, {
+            require(id.isNotEmpty() && id != "." && id != "..") { "Invalid idea ID" }
+            val url = requireNotNull("$baseUrl$path".toHttpUrlOrNull())
+                .newBuilder().addPathSegment(id).build()
+            authRequest(url.toString()).get().build()
+        }) { json.decodeFromString<PanelIdeaDetail>(it) }
+    }
+
     internal suspend fun getPanelTags(): Result<List<PanelTag>> =
         getPanel("/panel/tags") { json.decodePanelList<PanelTag>(it, "tags") }
 
