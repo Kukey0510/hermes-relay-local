@@ -118,7 +118,7 @@ fun ScriptsScreen(onOpenScript: (String) -> Unit) {
                 actions = {
                     TextButton(onClick = {
                         val service = com.hermesandroid.relay.accessibility.HermesAccessibilityService.instance
-                        val response = service?.gestureRecorder?.showControls()
+                        val response = service?.gestureRecorder?.showControls(selectedGames.singleOrNull())
                         if (response == null || response["ok"].toString() == "false") {
                             android.widget.Toast.makeText(context,
                                 response?.get("error")?.toString() ?: "请先启用无障碍服务", android.widget.Toast.LENGTH_SHORT).show()

@@ -12,6 +12,7 @@ import com.hermesandroid.relay.network.shared.bearerAuthorization
 import com.hermesandroid.relay.network.shared.normalizeCredentialForHeader
 import com.hermesandroid.relay.network.upstream.models.CreateSessionRequest
 import com.hermesandroid.relay.network.upstream.models.HermesSseEvent
+import com.hermesandroid.relay.network.upstream.models.MaterialUpload
 import com.hermesandroid.relay.network.upstream.models.MessageItem
 import com.hermesandroid.relay.network.upstream.models.MessageListResponse
 import com.hermesandroid.relay.network.upstream.models.RenameSessionRequest
@@ -536,6 +537,21 @@ class HermesApiClient(
 
     internal suspend fun getPanelTags(): Result<List<PanelTag>> =
         getPanel("/panel/tags") { json.decodePanelList<PanelTag>(it, "tags") }
+
+    internal suspend fun uploadMaterial(upload: MaterialUpload): Result<Unit> = withContext(Dispatchers.IO) {
+        val path = "/material/upload"
+        requestPanel(path, {
+            authRequest("$baseUrl$path")
+                .post(json.encodeToString(upload).toRequestBody(JSON_MEDIA))
+                .build()
+        }) { body ->
+            val response = json.decodeFromString<JsonObject>(body)
+            if (response["ok"] != JsonPrimitive(true)) {
+                val message = (response["error"] as? JsonPrimitive)?.contentOrNull
+                throw IOException(message?.takeIf { it.isNotBlank() } ?: "Material upload rejected")
+            }
+        }
+    }
 
     suspend fun getSessionTags(): Result<List<SessionTag>> =
         getPanel("/panel/session-tags") { json.decodePanelList<SessionTag>(it, "tags") }

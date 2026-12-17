@@ -20,10 +20,13 @@ import android.view.WindowManager
 import com.hermesandroid.relay.data.RelayEndpointContract
 import com.axiomlabs.hermesrelay.localvision.RgbImage
 import com.axiomlabs.hermesrelay.localvision.FrameCachePolicy
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
@@ -140,6 +143,7 @@ class ScreenCapture(
 
         private const val MAX_CACHED_FRAME_AGE_MS = 500L
         private const val FRESH_FRAME_TIMEOUT_MS = 400L
+        private const val MATERIAL_FRAME_TIMEOUT_MS = 1_500L
         private const val MAX_CONSECUTIVE_CAPTURE_TIMEOUTS = 2
 
         /** One retry covers stale VirtualDisplay/ImageReader pipelines. */
@@ -193,6 +197,8 @@ class ScreenCapture(
     private var frameSeq: Long = 0L
     /** The [frameSeq] value that [lastFrame] was decoded from. */
     private var lastFrameSeq: Long = -1L
+    private class FreshCapture(val minFrameSeq: Long, val bitmap: CompletableDeferred<Bitmap>)
+    private var pendingFreshCapture: FreshCapture? = null
 
     /**
      * Pending capture request, populated on [captureAndUpload] entry and
@@ -277,6 +283,40 @@ class ScreenCapture(
         }
     }
 
+    /** Capture an original-size bitmap after dropping the cache and skipping a delivered frame. */
+    suspend fun captureFreshBitmap(): Result<Bitmap> = withContext(Dispatchers.IO) {
+        try {
+            Result.success(captureMutex.withLock {
+                val projection = checkNotNull(mediaProjectionProvider()) { "MediaProjection not granted" }
+                val metrics = DisplayMetrics()
+                @Suppress("DEPRECATION")
+                (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager)
+                    .defaultDisplay.getRealMetrics(metrics)
+                ensureCacheFor(projection, metrics.widthPixels, metrics.heightPixels, metrics.densityDpi)
+
+                val request = synchronized(cacheLock) {
+                    lastFrame = null
+                    lastFrameAtMs = 0L
+                    lastFrameSeq = -1L
+                    FreshCapture(frameSeq + 2, CompletableDeferred()).also { pendingFreshCapture = it }
+                }
+                try {
+                    attachCaptureSurface()
+                    withTimeoutOrNull(MATERIAL_FRAME_TIMEOUT_MS) { request.bitmap.await() }
+                        ?: throw CaptureTimeoutException("fresh bitmap timed out after ${MATERIAL_FRAME_TIMEOUT_MS}ms")
+                } finally {
+                    synchronized(cacheLock) {
+                        if (pendingFreshCapture === request) pendingFreshCapture = null
+                    }
+                }
+            })
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
+    }
+
     private suspend fun <T> captureWithRetry(capture: suspend () -> T): T {
         for (attempt in 1..MAX_CAPTURE_ATTEMPTS) {
             for (timeoutCount in 1..MAX_CONSECUTIVE_CAPTURE_TIMEOUTS) {
@@ -343,6 +383,10 @@ class ScreenCapture(
             lastFrameAtMs = 0L
             lastFrameInfo = null
             lastFrameDebug = ""
+            pendingFreshCapture?.bitmap?.completeExceptionally(
+                IOException("capture pipeline released before frame arrived"),
+            )
+            pendingFreshCapture = null
         }
         // Fail any pending capture with a descriptive error so the caller
         // doesn't hang for the timeout.
@@ -574,6 +618,7 @@ class ScreenCapture(
         reader.setOnImageAvailableListener({ source ->
             var waiter: kotlinx.coroutines.CompletableDeferred<ByteArray>? = null
             var localWaiter: kotlinx.coroutines.CompletableDeferred<RgbImage>? = null
+            var freshWaiter: FreshCapture? = null
             var image: Image? = null
             try {
                 synchronized(cacheLock) {
@@ -582,11 +627,17 @@ class ScreenCapture(
                     frameSeq += 1
                     localWaiter = pendingLocalCaptureRef.get()?.takeIf { it.isActive }
                     waiter = pendingCaptureRef.get()?.takeIf { it.isActive }
-                    if (localWaiter == null && waiter == null) {
+                    freshWaiter = pendingFreshCapture?.takeIf { frameSeq >= it.minFrameSeq }
+                    if (localWaiter == null && waiter == null && freshWaiter == null) {
                         // Nobody is waiting: just record that the screen moved.
                         return@setOnImageAvailableListener
                     }
                     val captured = image ?: return@setOnImageAvailableListener
+                    freshWaiter?.let { pending ->
+                        val bitmap = imageToDisplayBitmap(captured, width, height)
+                        pendingFreshCapture = null
+                        pending.bitmap.complete(bitmap)
+                    }
                     localWaiter?.let { pending ->
                         val rgb = imageToRgbImage(captured, width, height)
                         lastFrame = rgb
@@ -606,6 +657,12 @@ class ScreenCapture(
             } catch (t: Throwable) {
                 synchronized(cacheLock) {
                     if (source !== cachedReader) return@setOnImageAvailableListener
+                    freshWaiter?.let { pending ->
+                        if (pendingFreshCapture === pending) {
+                            pendingFreshCapture = null
+                            pending.bitmap.completeExceptionally(t)
+                        }
+                    }
                     (localWaiter ?: pendingLocalCaptureRef.get())?.let { pending ->
                         if (pendingLocalCaptureRef.compareAndSet(pending, null)) {
                             pending.completeExceptionally(t)
@@ -697,6 +754,33 @@ class ScreenCapture(
             }
         }
         return RgbImage(width, height, output)
+    }
+
+    private fun imageToDisplayBitmap(image: Image, width: Int, height: Int): Bitmap {
+        check(image.width == width && image.height == height) {
+            "capture dimensions ${image.width}x${image.height} differ from display ${width}x$height"
+        }
+        val plane = image.planes[0]
+        val buffer = plane.buffer
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        if (plane.pixelStride == 4 && plane.rowStride == bitmap.rowBytes) {
+            bitmap.copyPixelsFromBuffer(buffer)
+            return bitmap
+        }
+
+        // Skip row padding while copying to the final bitmap. The last source row
+        // may end at its last pixel rather than include the full stride padding.
+        val row = IntArray(width)
+        val rgba = buffer.duplicate().order(java.nio.ByteOrder.BIG_ENDIAN)
+        for (y in 0 until height) {
+            val start = buffer.position() + y * plane.rowStride
+            for (x in row.indices) {
+                val pixel = rgba.getInt(start + x * plane.pixelStride)
+                row[x] = (pixel ushr 8) or (pixel shl 24)
+            }
+            bitmap.setPixels(row, 0, width, 0, y, width, 1)
+        }
+        return bitmap
     }
 
     private fun yuv420ToRgb(image: Image, width: Int, height: Int): RgbImage {

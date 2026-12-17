@@ -3336,6 +3336,10 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
         },
     ) else null
 
+    internal suspend fun captureMaterialFrame(): Result<android.graphics.Bitmap> =
+        screenCapture?.captureFreshBitmap()
+            ?: Result.failure(IllegalStateException("Screen capture unavailable"))
+
     private val localVisionRunner by lazy {
         com.axiomlabs.hermesrelay.localvision.LocalVisionRunner(application)
     }

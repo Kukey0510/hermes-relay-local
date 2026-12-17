@@ -1,11 +1,15 @@
 package com.hermesandroid.relay.accessibility
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.PixelFormat
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Base64
+import android.util.DisplayMetrics
 import android.util.Log
 import android.view.Gravity
 import android.view.MotionEvent
@@ -37,6 +41,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -61,8 +66,17 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.axiomlabs.hermesrelay.localvision.isValidLocalVisionGame
+import com.hermesandroid.relay.HermesRelayApp
 import com.hermesandroid.relay.R
+import com.hermesandroid.relay.network.upstream.models.MaterialShotMeta
 import com.hermesandroid.relay.script.runtime.ScriptRuntime
+import com.hermesandroid.relay.ui.scripts.ScriptCatalog
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -113,6 +127,11 @@ class GestureRecorder(private val service: HermesAccessibilityService) {
     private var controls: ComposeView? = null
     private var controlParams: WindowManager.LayoutParams? = null
     private var owner: RecorderWindowOwner? = null
+    private var suspendedControls: Pair<ComposeView, WindowManager.LayoutParams>? = null
+    private var materialCapture: Job? = null
+    private var materialView: ComposeView? = null
+    private var materialParams: WindowManager.LayoutParams? = null
+    private var selectedGame: String? = null
     private var forwarding: Job? = null
     private var forwardingActive = false
     private var startedAt = 0L
@@ -129,12 +148,13 @@ class GestureRecorder(private val service: HermesAccessibilityService) {
         close(lost = true)
     }
 
-    val hasWindows: Boolean get() = capture != null || controls != null
+    val hasWindows: Boolean get() = capture != null || controls != null || suspendedControls != null
 
     /** Called only by an explicit app button. Idle controls let Start work over the game. */
-    fun showControls(): JsonObject {
+    fun showControls(game: String? = null): JsonObject {
         gate()?.let { return error(it) }
         return try {
+            selectedGame = game?.takeIf(::isValidLocalVisionGame)
             resetControlsSession()
             if (!forwardingActive && (model.state == GestureRecording.State.RECORDING || model.state == GestureRecording.State.PAUSED)) {
                 mountCapture()
@@ -173,6 +193,7 @@ class GestureRecorder(private val service: HermesAccessibilityService) {
         !service.isMasterEnabled() -> "bridge_disabled"
         service.hasRecorderConfirmation -> "confirmation_pending"
         service.hasRecorderScreenReads -> "screen_busy"
+        suspendedControls != null || materialCapture?.isActive == true -> "material_capture_active"
         else -> null
     }
 
@@ -242,10 +263,14 @@ class GestureRecorder(private val service: HermesAccessibilityService) {
         resumeAfterPrompt = model.state == GestureRecording.State.RECORDING
         if (resumeAfterPrompt) model.pause()
         inputEpoch++
+        if (materialCapture?.isActive == true && materialView == null) restoreFromMaterial()
         // CI-UNVERIFIED: the existing SYSTEM_ALERT_WINDOW confirmation must receive real
         // touches, with neither its Allow/Deny buttons nor recorder controls captured/injected.
         windowTouchable(capture, captureParams, false, 0f)
         windowTouchable(controls, controlParams, false, 0f)
+        materialParams?.let { it.flags = it.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE }
+        windowTouchable(materialView, materialParams, false, 0f)
+        materialView?.visibility = View.GONE
         forwarding?.join() // Finish any previously injected game stroke before showing Allow.
         refresh()
     }
@@ -257,6 +282,9 @@ class GestureRecorder(private val service: HermesAccessibilityService) {
         inputEpoch++
         if (!forwardingActive) windowTouchable(capture, captureParams, true, 1f)
         windowTouchable(controls, controlParams, true, 0.9f)
+        materialParams?.let { it.flags = it.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv() }
+        materialView?.visibility = View.VISIBLE
+        windowTouchable(materialView, materialParams, true, 1f)
         refresh()
     }
 
@@ -309,17 +337,20 @@ class GestureRecorder(private val service: HermesAccessibilityService) {
         PixelFormat.TRANSLUCENT,
     ).apply { gravity = Gravity.TOP or Gravity.LEFT }
 
-    private fun mountCapture() {
-        if (capture != null) return
-        val view = CaptureView()
-        val layout = params(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT).apply {
+    private fun fullScreenParams() =
+        params(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT).apply {
             flags = flags or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-            if (android.os.Build.VERSION.SDK_INT >= 28) {
+            if (Build.VERSION.SDK_INT >= 28) {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
             // rawX/rawY and injected gestures share physical screen coordinates, including insets.
-            if (android.os.Build.VERSION.SDK_INT >= 30) setFitInsetsTypes(0)
+            if (Build.VERSION.SDK_INT >= 30) setFitInsetsTypes(0)
         }
+
+    private fun mountCapture() {
+        if (capture != null) return
+        val view = CaptureView()
+        val layout = fullScreenParams()
         if (service.hasRecorderConfirmation) {
             layout.flags = layout.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
             layout.alpha = 0f
@@ -428,7 +459,10 @@ class GestureRecorder(private val service: HermesAccessibilityService) {
                             }
                             Text(stringResource(R.string.recorder_gesture_count, model.gestureCount),
                                 color = Color.White, fontSize = 12.sp, maxLines = 1,
-                                modifier = Modifier.widthIn(max = 120.dp).padding(horizontal = 4.dp))
+                                modifier = Modifier.widthIn(max = 96.dp).padding(horizontal = 4.dp))
+                            TextButton(onClick = ::takeMaterialShot) {
+                                Text(stringResource(R.string.material_capture), color = Color.White)
+                            }
                             IconButton(modifier = Modifier.size(44.dp), onClick = { activity(); expanded = !expanded }) {
                                 Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                                     stringResource(if (expanded) R.string.recorder_collapse else R.string.recorder_expand),
@@ -588,11 +622,141 @@ class GestureRecorder(private val service: HermesAccessibilityService) {
 
     private fun removeWindows() {
         handler.removeCallbacks(idleTimeout)
+        removeMaterial()
+        suspendedControls = null
+        selectedGame = null
         capture?.let { remove(it) }
         capture = null; captureParams = null
         controls?.let { remove(it) }
         controls = null; controlParams = null
         owner?.stop(); owner = null
+    }
+
+    @Suppress("DEPRECATION")
+    private fun takeMaterialShot() {
+        gate()?.let {
+            Toast.makeText(service, R.string.material_capture_failed, Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (forwardingActive) {
+            Toast.makeText(service, R.string.material_gesture_busy, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val control = controls ?: return
+        val layout = controlParams ?: return
+        val connection = (service.application as HermesRelayApp).runtime.connectionViewModel
+        val connectionId = connection.activeConnectionId.value
+        val game = selectedGame
+        activity()
+        materialCapture = scope.launch(Dispatchers.Main) {
+            try {
+                wm.removeViewImmediate(control)
+                suspendedControls = control to layout
+                controls = null
+                controlParams = null
+                control.disposeComposition()
+                removeCapture()
+
+                val display = wm.defaultDisplay
+                val rotation = display.rotation
+                val bitmap = connection.captureMaterialFrame().getOrThrow()
+                val targetPackage = service.foregroundPackageFromWindows().orEmpty()
+                val metrics = DisplayMetrics()
+                display.getRealMetrics(metrics)
+                check(bitmap.width == metrics.widthPixels && bitmap.height == metrics.heightPixels &&
+                    display.rotation == rotation
+                ) {
+                    "Material bitmap ${bitmap.width}x${bitmap.height} at rotation ${rotation * 90} " +
+                        "does not match display ${metrics.widthPixels}x${metrics.heightPixels} at rotation ${display.rotation * 90}"
+                }
+                val (encoded, contextGame) = withContext(Dispatchers.IO) {
+                    val png = ByteArrayOutputStream()
+                    if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, png)) {
+                        throw IOException("Material screenshot PNG encoding failed")
+                    }
+                    Base64.encodeToString(png.toByteArray(), Base64.NO_WRAP) to
+                        (game ?: gameForPackage(targetPackage))
+                }
+                val meta = MaterialShotMeta(bitmap.width, bitmap.height, rotation * 90, targetPackage,
+                    "${Build.MANUFACTURER} ${Build.MODEL}")
+                val timestamp = LocalDateTime.now().format(SHOT_TIMESTAMP)
+                val shotId = "s$timestamp-${UUID.randomUUID().toString().take(4)}"
+                val view = ComposeView(service).apply {
+                    val lifecycleOwner = checkNotNull(owner)
+                    setViewTreeLifecycleOwner(lifecycleOwner)
+                    setViewTreeViewModelStoreOwner(lifecycleOwner)
+                    setViewTreeSavedStateRegistryOwner(lifecycleOwner)
+                    setContent {
+                        MaterialTheme {
+                            MaterialAnnotationOverlay(bitmap, encoded, shotId, meta, contextGame, onUpload = { upload ->
+                                val client = connection.panelApiClientForConnection(connectionId)
+                                if (client != null) client.uploadMaterial(upload)
+                                else Result.failure(IOException(service.getString(R.string.material_api_unavailable)))
+                            }, onDismiss = ::restoreFromMaterial)
+                        }
+                    }
+                }
+                val editorLayout = fullScreenParams().apply {
+                    flags = flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+                    softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                }
+                wm.addView(view, editorLayout)
+                materialView = view
+                materialParams = editorLayout
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (error: Exception) {
+                Log.w(TAG, "Material screenshot failed", error)
+                Toast.makeText(service, R.string.material_capture_failed, Toast.LENGTH_SHORT).show()
+                restoreFromMaterial()
+            }
+        }
+    }
+
+    private fun gameForPackage(packageName: String): String? {
+        if (packageName.isBlank()) return null
+        return runCatching {
+            ScriptRuntime.gamesDeclaration(ScriptCatalog.readContent(service)).entries
+                .filter { (game, declaration) ->
+                    declaration.packageName == packageName && isValidLocalVisionGame(game)
+                }
+                .singleOrNull()?.key
+        }.onFailure { Log.w(TAG, "Material game context unavailable", it) }.getOrNull()
+    }
+
+    private fun removeMaterial() {
+        materialCapture?.cancel()
+        materialCapture = null
+        materialView?.let {
+            remove(it)
+            it.disposeComposition()
+        }
+        materialView = null
+        materialParams = null
+    }
+
+    private fun restoreFromMaterial() {
+        removeMaterial()
+        val (view, layout) = suspendedControls ?: return
+        suspendedControls = null
+        if (recorderAuthorityLost()) {
+            close(lost = true)
+            return
+        }
+        try {
+            if (model.state == GestureRecording.State.RECORDING || model.state == GestureRecording.State.PAUSED) {
+                mountCapture()
+            }
+            wm.addView(view, layout)
+            controls = view
+            controlParams = layout
+            if (service.hasRecorderConfirmation) windowTouchable(view, layout, false, 0f)
+            activity()
+        } catch (error: Exception) {
+            Log.w(TAG, "Recorder controls could not be restored after material capture", error)
+            close(lost = true)
+            Toast.makeText(service, R.string.material_restore_failed, Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun recorderAuthorityLost(): Boolean = ScriptRuntime.isRunning() ||
@@ -679,7 +843,10 @@ class GestureRecorder(private val service: HermesAccessibilityService) {
         }
     }
 
-    companion object { private const val TAG = "GestureRecorder" }
+    companion object {
+        private const val TAG = "GestureRecorder"
+        private val SHOT_TIMESTAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss", Locale.ROOT)
+    }
 }
 
 private class RecorderWindowOwner : LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
