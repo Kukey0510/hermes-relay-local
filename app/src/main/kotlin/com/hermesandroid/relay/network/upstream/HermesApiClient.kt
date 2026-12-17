@@ -451,6 +451,8 @@ class HermesApiClient(
     @Volatile
     private var lastCapabilities: ServerCapabilities? = null
     private val baseUrl: String = baseUrl.trimEnd('/')
+    internal val apiBaseUrl: String get() = baseUrl
+
     private val apiCredential = runCatching {
         normalizeCredentialForHeader(apiKey, "API credential")
     }

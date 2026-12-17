@@ -2406,7 +2406,11 @@ internal fun AppScaffold() {
                     }
                 }
                 composable(Screen.Scripts.route) {
+                    val apiClient by connectionViewModel.apiClient.collectAsState()
                     ScriptsScreen(
+                        apiClient = apiClient?.takeIf {
+                            it == connectionViewModel.panelApiClientForConnection(activeConnectionId)
+                        },
                         onOpenScript = { scriptId ->
                             navController.navigate(Screen.ScriptDetail.route(scriptId))
                         },

@@ -4599,6 +4599,8 @@
     <string name="tab_settings">设置</string>
     <string name="scripts_title">游戏脚本</string>
     <string name="scripts_refresh">刷新脚本</string>
+    <string name="scripts_material_library">素材库</string>
+    <string name="scripts_material_library_load_error">无法加载素材库。</string>
     <string name="scripts_sync_loading">正在拉取</string>
     <string name="scripts_sync_at">同步于 %1$s</string>
     <string name="scripts_sync_offline">离线</string>

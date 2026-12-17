@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -49,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.hermesandroid.relay.HermesRelayApp
 import com.hermesandroid.relay.R
+import com.hermesandroid.relay.network.upstream.HermesApiClient
 import com.hermesandroid.relay.ui.scripts.ScriptCatalog
 import com.hermesandroid.relay.ui.scripts.ScriptCatalogResult
 import com.hermesandroid.relay.ui.scripts.scriptGamesOf
@@ -73,7 +75,7 @@ import java.util.Date
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ScriptsScreen(onOpenScript: (String) -> Unit) {
+fun ScriptsScreen(apiClient: HermesApiClient?, onOpenScript: (String) -> Unit) {
     val context = LocalContext.current
     val tagStore = remember(context) { ScriptTagStore(context) }
     val connection = (context.applicationContext as HermesRelayApp).runtime.connectionViewModel
@@ -91,6 +93,8 @@ fun ScriptsScreen(onOpenScript: (String) -> Unit) {
     var selectedGames by remember { mutableStateOf(emptySet<String>()) }
     var selectedTags by remember { mutableStateOf(emptySet<String>()) }
     var managingTags by remember { mutableStateOf(false) }
+    val materialUrl = remember(apiClient) { apiClient?.apiBaseUrl?.let(::materialLibraryUrl) }
+    var showingMaterialLibrary by remember(apiClient) { mutableStateOf(false) }
     var pendingRun by remember(context) { mutableStateOf<PendingScriptRun?>(null) }
     val reload: () -> Unit = {
         scope.launch {
@@ -130,6 +134,13 @@ fun ScriptsScreen(onOpenScript: (String) -> Unit) {
                     ) { Icon(Icons.Filled.Add, stringResource(R.string.scripts_tags_new_button)) }
                     IconButton(onClick = reload, modifier = Modifier.testTag("scripts.refresh")) {
                         Icon(Icons.Filled.Refresh, stringResource(R.string.scripts_refresh))
+                    }
+                    IconButton(
+                        onClick = { showingMaterialLibrary = true },
+                        enabled = materialUrl != null,
+                        modifier = Modifier.testTag("scripts.material_library"),
+                    ) {
+                        Icon(Icons.Filled.PhotoLibrary, stringResource(R.string.scripts_material_library))
                     }
                 },
             )
@@ -189,6 +200,10 @@ fun ScriptsScreen(onOpenScript: (String) -> Unit) {
                 }
             }
         }
+    }
+
+    if (showingMaterialLibrary && materialUrl != null) {
+        MaterialLibraryDialog(pageUrl = materialUrl, onDismiss = { showingMaterialLibrary = false })
     }
 
     if (managingTags) {
