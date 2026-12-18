@@ -4667,23 +4667,10 @@
     <string name="scripts_filter_games">游戏</string>
     <string name="scripts_filter_scenes">场景</string>
 
-    <!-- Gesture recorder controls -->
-    <string name="recorder_start">开始</string>
-    <string name="recorder_pause">暂停</string>
-    <string name="recorder_resume">继续</string>
-    <string name="recorder_stop">停止</string>
-    <string name="recorder_save">保存</string>
-    <string name="recorder_discard">丢弃</string>
-    <string name="recorder_exit">退出</string>
-    <string name="recorder_exit_confirm">关闭录制浮窗？</string>
-    <string name="recorder_expand">展开控件</string>
-    <string name="recorder_collapse">收起控件</string>
-    <string name="recorder_gesture_count">%1$d 个手势</string>
-    <string name="recorder_forward_failed">这一手没转发成功</string>
+    <string name="scripts_material_capture">截屏素材</string>
     <string name="material_capture">截</string>
     <string name="material_capture_failed">无法截取全屏图像</string>
-    <string name="material_gesture_busy">请等待当前手势完成</string>
-    <string name="material_restore_failed">无法重新打开录制浮窗</string>
+    <string name="material_restore_failed">无法重新打开截屏浮窗</string>
     <string name="material_point">点</string>
     <string name="material_rect">框</string>
     <string name="material_distinct_corner">请点击横纵坐标均不同的对角</string>

@@ -3,7 +3,7 @@ package com.hermesandroid.relay.accessibility
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class GestureRecorderDragTest {
+class MaterialCaptureOverlayDragTest {
     @Test fun forwardFramesReturnNewLayoutCoordinatesWithoutRepeatingTheAnchor() {
         var layoutX = recorderDragDelta(240f, 10f, 25f, 0, 900, 7, 7)
         assertEquals(255f, layoutX, 0f)

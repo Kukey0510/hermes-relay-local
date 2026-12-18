@@ -192,10 +192,8 @@ object ScriptRuntime {
         var errorCode: String? = "run_exception"
         val expiredPages = linkedSetOf<String>()
         try {
-            // CI-UNVERIFIED: no recorder window or injected recorder action may overlap script execution.
-            // Reservation already makes all new recorder commands return script_running.
             withContext(Dispatchers.Main.immediate) {
-                HermesAccessibilityService.instance?.prepareRecorderForScript()
+                HermesAccessibilityService.instance?.prepareMaterialCaptureForScript()
             }
             val result = executeRun(context, screenCapture, scriptId, runId, expiredPages).copy(runId = runId)
             errorCode = result.errorCode

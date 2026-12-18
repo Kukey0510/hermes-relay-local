@@ -5,6 +5,7 @@
     <string name="tab_info_quota_next_reset">/ Following reset %1$s</string>
     <string name="tab_info_idea_group">%1$s · %2$d</string>
     <string name="tab_info_session_copied">Session ID copied.</string>
+    <string name="scripts_material_capture">Capture material</string>
     <string name="scripts_material_library">Material library</string>
     <string name="scripts_material_library_load_error">Couldn’t load the material library.</string>
 </resources>

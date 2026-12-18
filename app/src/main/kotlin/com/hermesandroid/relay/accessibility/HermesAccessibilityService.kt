@@ -103,36 +103,35 @@ class HermesAccessibilityService : AccessibilityService() {
     private val screenReader = ScreenReader()
     private val screenHasher = ScreenHasher()
     private var _actionExecutor: ActionExecutor? = null
-    private var _gestureRecorder: GestureRecorder? = null
-    val gestureRecorder: GestureRecorder
-        get() = _gestureRecorder ?: GestureRecorder(this).also { _gestureRecorder = it }
-    val hasRecorderWindows: Boolean get() = _gestureRecorder?.hasWindows == true
+    private var _materialCaptureOverlay: MaterialCaptureOverlay? = null
+    val materialCaptureOverlay: MaterialCaptureOverlay
+        get() = _materialCaptureOverlay ?: MaterialCaptureOverlay(this).also { _materialCaptureOverlay = it }
     // Main-thread leases cover the entire bridge frame read, including suspension points.
-    private var recorderScreenReads = 0
-    val hasRecorderScreenReads: Boolean get() = recorderScreenReads > 0
-    fun beginRecorderScreenRead(): Boolean {
-        if (hasRecorderWindows) return false
-        recorderScreenReads++
+    private var materialScreenReads = 0
+    val hasMaterialScreenReads: Boolean get() = materialScreenReads > 0
+    fun beginMaterialScreenRead(): Boolean {
+        if (_materialCaptureOverlay?.hasWindows == true) return false
+        materialScreenReads++
         return true
     }
-    fun endRecorderScreenRead() { recorderScreenReads = (recorderScreenReads - 1).coerceAtLeast(0) }
-    private var recorderConfirmations = 0
-    val hasRecorderConfirmation: Boolean get() = recorderConfirmations > 0
-    suspend fun beginRecorderConfirmation() {
-        recorderConfirmations++
-        if (recorderConfirmations == 1) _gestureRecorder?.suspendForConfirmation()
+    fun endMaterialScreenRead() { materialScreenReads = (materialScreenReads - 1).coerceAtLeast(0) }
+    private var materialConfirmations = 0
+    val hasMaterialConfirmation: Boolean get() = materialConfirmations > 0
+    fun beginMaterialConfirmation() {
+        materialConfirmations++
+        if (materialConfirmations == 1) _materialCaptureOverlay?.suspendForConfirmation()
     }
-    fun endRecorderConfirmation() {
-        if (recorderConfirmations == 0) return
-        recorderConfirmations--
-        if (recorderConfirmations == 0) _gestureRecorder?.restoreAfterConfirmation()
+    fun endMaterialConfirmation() {
+        if (materialConfirmations == 0) return
+        materialConfirmations--
+        if (materialConfirmations == 0) _materialCaptureOverlay?.restoreAfterConfirmation()
     }
 
-    suspend fun prepareRecorderForScript() { _gestureRecorder?.prepareForScript() }
+    suspend fun prepareMaterialCaptureForScript() { _materialCaptureOverlay?.prepareForScript() }
 
-    private fun destroyRecorder() {
-        _gestureRecorder?.destroy()
-        _gestureRecorder = null
+    private fun destroyMaterialCaptureOverlay() {
+        _materialCaptureOverlay?.destroy()
+        _materialCaptureOverlay = null
     }
 
     /**
@@ -199,7 +198,7 @@ class HermesAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        destroyRecorder() // Never restore controls or capture on reconnect.
+        destroyMaterialCaptureOverlay() // Never restore controls or capture on reconnect.
         instance = this
         Log.i(TAG, "HermesAccessibilityService connected")
         // Feed the master-toggle cache for the lifetime of this service
@@ -245,14 +244,12 @@ class HermesAccessibilityService : AccessibilityService() {
     }
 
     override fun onInterrupt() {
-        // CI-UNVERIFIED: interrupt/unbind/destroy must remove both windows and discard partial results.
-        _gestureRecorder?.close(lost = true)
-        // Existing bridge commands remain fire-and-forget; recorder windows are service-owned.
+        _materialCaptureOverlay?.close()
         Log.i(TAG, "onInterrupt — accessibility service asked to stop work")
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
-        destroyRecorder()
+        destroyMaterialCaptureOverlay()
         Log.i(TAG, "HermesAccessibilityService unbinding")
         if (instance === this) instance = null
         serviceScope?.cancel()
@@ -262,7 +259,7 @@ class HermesAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
-        destroyRecorder()
+        destroyMaterialCaptureOverlay()
         if (instance === this) instance = null
         serviceScope?.cancel()
         serviceScope = null

@@ -31,8 +31,6 @@ class BridgeCapabilitiesTest {
             "POST" to "/script/resume",
             "POST" to "/script/status",
             "POST" to "/keep_foreground",
-            "POST" to "/recorder/start", "POST" to "/recorder/pause",
-            "POST" to "/recorder/resume", "POST" to "/recorder/stop",
             // block 24: replay queued run events after the server missed them.
             "POST" to "/script/flush-events",
             "POST" to "/fs/list", "POST" to "/fs/read", "POST" to "/fs/write",
@@ -40,6 +38,14 @@ class BridgeCapabilitiesTest {
             "GET" to "/logcat", "POST" to "/logcat",
         )
         assertEquals(expected, BridgeCommandRegistry.registeredRoutes())
+    }
+
+    @Test
+    fun removedRecorderRoutesRejectPostAndGet() {
+        for (path in listOf("/recorder/start", "/recorder/pause", "/recorder/resume", "/recorder/stop")) {
+            assertNull(BridgeCommandRegistry.resolve(path, "POST"))
+            assertNull(BridgeCommandRegistry.resolve(path, "GET"))
+        }
     }
 
     @Test

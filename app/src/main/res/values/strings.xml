@@ -4812,23 +4812,10 @@
     <string name="scripts_filter_games">Game</string>
     <string name="scripts_filter_scenes">Scene</string>
 
-    <!-- Gesture recorder controls -->
-    <string name="recorder_start">Start</string>
-    <string name="recorder_pause">Pause</string>
-    <string name="recorder_resume">Resume</string>
-    <string name="recorder_stop">Stop</string>
-    <string name="recorder_save">Save</string>
-    <string name="recorder_discard">Discard</string>
-    <string name="recorder_exit">Exit</string>
-    <string name="recorder_exit_confirm">Close recorder controls?</string>
-    <string name="recorder_expand">Expand controls</string>
-    <string name="recorder_collapse">Collapse controls</string>
-    <string name="recorder_gesture_count">%1$d gestures</string>
-    <string name="recorder_forward_failed">This gesture could not be forwarded</string>
+    <string name="scripts_material_capture">Capture material</string>
     <string name="material_capture">Shot</string>
     <string name="material_capture_failed">Could not take a full-screen screenshot</string>
-    <string name="material_gesture_busy">Wait for the current gesture to finish</string>
-    <string name="material_restore_failed">Could not reopen the recorder controls</string>
+    <string name="material_restore_failed">Could not reopen the screenshot controls</string>
     <string name="material_point">Point</string>
     <string name="material_rect">Box</string>
     <string name="material_distinct_corner">Tap a corner with a different X and Y</string>

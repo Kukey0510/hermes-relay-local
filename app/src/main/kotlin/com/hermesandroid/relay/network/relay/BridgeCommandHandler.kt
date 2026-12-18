@@ -605,13 +605,6 @@ class BridgeCommandHandler(
             return
         }
 
-        val recorderRoute = path in setOf("/recorder/start", "/recorder/pause", "/recorder/resume", "/recorder/stop")
-        if (recorderRoute && com.hermesandroid.relay.script.runtime.ScriptRuntime.isRunning()) {
-            return respond(requestId, 409, buildJsonObject { put("ok", false); put("error", "script_running") })
-        }
-        if (recorderRoute && HermesAccessibilityService.instance == null) {
-            return respond(requestId, 409, buildJsonObject { put("ok", false); put("error", "recorder_lost") })
-        }
         val service = HermesAccessibilityService.instance
             ?: return respond(
                 requestId, 503,
@@ -725,7 +718,7 @@ class BridgeCommandHandler(
         // nodeId (from android_read_screen), which now gets gated.
         val bodyText = extractDestructiveVerbText(path, body, service)
         if (safetyManager != null && safetyManager.requiresConfirmation(path, bodyText)) {
-            val allowed = awaitRecorderSafeConfirmation(path, bodyText)
+            val allowed = awaitMaterialSafeConfirmation(path, bodyText)
             if (!allowed) {
                 return respond(
                     requestId, 403,
@@ -806,12 +799,6 @@ class BridgeCommandHandler(
         // routes. Authorization already happened above via
         // BridgeCommandRegistry; these handlers only run for granted routes.
         val normalizedPath = path.substringBefore('?')
-        if (recorderRoute) {
-            val result = withContext(Dispatchers.Main.immediate) {
-                service.gestureRecorder.command(normalizedPath.substringAfterLast('/'))
-            }
-            return respond(requestId, if (result["ok"] == JsonPrimitive(true)) 200 else 409, result)
-        }
         if (normalizedPath == "/script/run") {
             val scriptId = body["scriptId"]?.jsonPrimitive?.content.orEmpty()
             if (scriptId.isBlank()) return respond(requestId, 400, buildJsonObject {
@@ -853,13 +840,13 @@ class BridgeCommandHandler(
             })
         }
         if (normalizedPath == LocalVisionBridgeRoutes.PATH) {
-            return withRecorderScreenRead(requestId, service) {
+            return withMaterialScreenRead(requestId, service) {
                 val routeResult = LocalVisionBridgeRoutes.handle(screenCapture, appContext, body)
                 respond(requestId, routeResult.status, routeResult.payload)
             }
         }
         if (normalizedPath == "/read") {
-            return withRecorderScreenRead(requestId, service) {
+            return withMaterialScreenRead(requestId, service) {
                 val routeResult = LocalVisionBridgeRoutes.handleRead(screenCapture, appContext, body)
                 respond(requestId, routeResult.status, routeResult.payload)
             }
@@ -1485,7 +1472,7 @@ class BridgeCommandHandler(
                     return
                 }
                 val confirmText = "Call $number?"
-                val allowed = awaitRecorderSafeConfirmation("/call", confirmText)
+                val allowed = awaitMaterialSafeConfirmation("/call", confirmText)
                 if (!allowed) {
                     respond(
                         requestId, 403,
@@ -1543,7 +1530,7 @@ class BridgeCommandHandler(
                     return
                 }
                 val confirmText = "Send '$smsBody' to $to?"
-                val allowed = awaitRecorderSafeConfirmation("/send_sms", confirmText)
+                val allowed = awaitMaterialSafeConfirmation("/send_sms", confirmText)
                 if (!allowed) {
                     respond(
                         requestId, 403,
@@ -1607,7 +1594,7 @@ class BridgeCommandHandler(
                 } else {
                     "Share text from Hermes-Relay?"
                 }
-                val allowed = awaitRecorderSafeConfirmation(path, confirmText)
+                val allowed = awaitMaterialSafeConfirmation(path, confirmText)
                 if (!allowed) {
                     respond(
                         requestId, 403,
@@ -1774,9 +1761,9 @@ class BridgeCommandHandler(
                 }
             }
 
-            "/screenshot" -> withRecorderScreenRead(requestId, service) {
+            "/screenshot" -> withMaterialScreenRead(requestId, service) {
                 val capture = screenCapture
-                    ?: return@withRecorderScreenRead respond(
+                    ?: return@withMaterialScreenRead respond(
                         requestId, 503,
                         buildJsonObject {
                             put("error", "ScreenCapture not wired — Bridge UI must enable screenshots first")
@@ -1869,29 +1856,29 @@ class BridgeCommandHandler(
         }
     }
 
-    private suspend fun awaitRecorderSafeConfirmation(path: String, text: String?): Boolean {
+    private suspend fun awaitMaterialSafeConfirmation(path: String, text: String?): Boolean {
         val service = HermesAccessibilityService.instance
         try {
-            withContext(Dispatchers.Main.immediate) { service?.beginRecorderConfirmation() }
+            withContext(Dispatchers.Main.immediate) { service?.beginMaterialConfirmation() }
             return safetyManager?.awaitConfirmation(path, text) ?: false
         } finally {
             withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main.immediate) {
-                service?.endRecorderConfirmation()
+                service?.endMaterialConfirmation()
             }
         }
     }
 
-    private suspend fun withRecorderScreenRead(requestId: String,
+    private suspend fun withMaterialScreenRead(requestId: String,
         service: HermesAccessibilityService, block: suspend () -> Unit) {
-        val acquired = withContext(Dispatchers.Main.immediate) { service.beginRecorderScreenRead() }
+        val acquired = withContext(Dispatchers.Main.immediate) { service.beginMaterialScreenRead() }
         if (!acquired) return respond(requestId, 409, buildJsonObject {
-            put("ok", false); put("error", "recorder_active")
+            put("ok", false); put("error", "material_capture_active")
         })
         try {
             block()
         } finally {
             withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main.immediate) {
-                service.endRecorderScreenRead()
+                service.endMaterialScreenRead()
             }
         }
     }

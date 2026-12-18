@@ -122,12 +122,13 @@ fun ScriptsScreen(apiClient: HermesApiClient?, onOpenScript: (String) -> Unit) {
                 actions = {
                     TextButton(onClick = {
                         val service = com.hermesandroid.relay.accessibility.HermesAccessibilityService.instance
-                        val response = service?.gestureRecorder?.showControls(selectedGames.singleOrNull())
-                        if (response == null || response["ok"].toString() == "false") {
-                            android.widget.Toast.makeText(context,
-                                response?.get("error")?.toString() ?: "请先启用无障碍服务", android.widget.Toast.LENGTH_SHORT).show()
+                        val error = if (service == null) {
+                            context.getString(R.string.bridge_accessibility_needed)
+                        } else {
+                            service.materialCaptureOverlay.showControls(selectedGames.singleOrNull())
                         }
-                    }) { Text("手势录制") }
+                        if (error != null) android.widget.Toast.makeText(context, error, android.widget.Toast.LENGTH_SHORT).show()
+                    }) { Text(stringResource(R.string.scripts_material_capture)) }
                     IconButton(
                         onClick = { managingTags = true },
                         modifier = Modifier.testTag("scripts.tags.new"),
