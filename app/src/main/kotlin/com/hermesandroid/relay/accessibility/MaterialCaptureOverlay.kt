@@ -1,6 +1,7 @@
 package com.hermesandroid.relay.accessibility
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Handler
