@@ -4848,4 +4848,7 @@
     <string name="widget_panel_memos_empty">No pending to-dos</string>
     <string name="widget_panel_ocg_month">OCG month · %1$d%% left</string>
     <string name="widget_panel_codex_week">Codex week · %1$d%% left</string>
+    <string name="widget_panel_codex_5h">Codex 5h · %1$d%% left</string>
+    <string name="widget_panel_codex_5h_next">Next %1$s</string>
+    <string name="widget_panel_codex_5h_resets">Next %1$s · then %2$s</string>
 </resources>

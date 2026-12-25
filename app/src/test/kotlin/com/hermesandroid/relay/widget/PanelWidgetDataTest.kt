@@ -8,6 +8,7 @@ import com.hermesandroid.relay.network.upstream.PanelQuotaWindow
 import com.hermesandroid.relay.network.upstream.ProjectMemo
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PanelWidgetDataTest {
@@ -24,7 +25,32 @@ class PanelWidgetDataTest {
             ),
         )
 
-        assertEquals(WidgetQuota(76, 86), quota.widgetQuota())
+        assertEquals(WidgetQuota(76, 86, codexFiveHourRemaining = 30), quota.widgetQuota())
+    }
+
+    @Test
+    fun quotaPreservesPreviousFiveHourWhenTheRefreshTimesOut() {
+        val previous = WidgetQuota(
+            ocgMonthly = 50, codexWeekly = 40,
+            codexFiveHourRemaining = 30,
+            codexFiveHourResetsAt = "12-25 20:32",
+            codexFiveHourNextReset = "12-26 01:32",
+        )
+        val partial = PanelQuota(
+            ocg = PanelOcgQuota(monthly = PanelQuotaWindow(35.0)),
+            codex = PanelCodexQuota(weekly = PanelQuotaWindow(45.0)),
+        )
+
+        assertEquals(
+            WidgetQuota(65, 55, 30, "12-25 20:32", "12-26 01:32"),
+            partial.widgetQuota(previous),
+        )
+    }
+
+    @Test
+    fun shortResetTimeKeepsOnlyTheClock() {
+        assertEquals("20:32", shortResetTime("12-25 20:32"))
+        assertNull(shortResetTime(" "))
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.hermesandroid.relay.widget
 
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.hermesandroid.relay.R
 import com.hermesandroid.relay.data.Connection
@@ -38,18 +39,39 @@ internal data class PanelWidgetCache(
         connection != null && connection.id == connectionId && connection.apiServerUrl == baseUrl
 
     companion object {
+        val refreshingAtKey = longPreferencesKey("refreshing_at")
+
         fun decode(raw: String?): PanelWidgetCache? =
             raw?.let { runCatching { Json.decodeFromString<PanelWidgetCache>(it) }.getOrNull() }
     }
 }
 
 @Serializable
-internal data class WidgetQuota(val ocgMonthly: Int, val codexWeekly: Int)
-
-internal fun PanelQuota.widgetQuota(): WidgetQuota = WidgetQuota(
-    ocgMonthly = requireNotNull(ocg.monthly).remainingPercent,
-    codexWeekly = requireNotNull(codex.weekly).remainingPercent,
+internal data class WidgetQuota(
+    val ocgMonthly: Int,
+    val codexWeekly: Int,
+    val codexFiveHourRemaining: Int? = null,
+    val codexFiveHourResetsAt: String? = null,
+    val codexFiveHourNextReset: String? = null,
 )
+
+internal fun PanelQuota.widgetQuota(previous: WidgetQuota? = null): WidgetQuota? {
+    val ocgMonthly = ocg.monthly?.remainingPercent ?: previous?.ocgMonthly ?: return null
+    val codexWeekly = codex.weekly?.remainingPercent ?: previous?.codexWeekly ?: return null
+    val fiveHour = codex.fiveHours
+    return WidgetQuota(
+        ocgMonthly = ocgMonthly,
+        codexWeekly = codexWeekly,
+        codexFiveHourRemaining = fiveHour?.remainingPercent ?: previous?.codexFiveHourRemaining,
+        codexFiveHourResetsAt = fiveHour?.resetsAt ?: previous?.codexFiveHourResetsAt,
+        codexFiveHourNextReset = fiveHour?.nextReset ?: previous?.codexFiveHourNextReset,
+    )
+}
+
+internal fun shortResetTime(raw: String?): String? {
+    val text = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    return if (text.length > 5) text.substring(text.length - 5) else text
+}
 
 private val numberedId = Regex("^(.*?)([0-9]+)$")
 

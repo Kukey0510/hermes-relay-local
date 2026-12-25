@@ -55,7 +55,13 @@ internal class PanelWidget : GlanceAppWidget() {
             val view = PanelView.fromName(prefs[PanelView.selectedKey]) ?: PanelView.QUOTA
             val cache = PanelWidgetCache.decode(prefs[view.cacheKey])
                 ?.takeIf { it.belongsTo(connection) }
-            PanelContent(widgetId, view, cache, failed = prefs[view.failedKey] == true)
+            PanelContent(
+                widgetId, view, cache,
+                failed = prefs[view.failedKey] == true,
+                refreshing = (prefs[PanelWidgetCache.refreshingAtKey] ?: 0L).let {
+                    it > 0L && System.currentTimeMillis() - it < 20_000L
+                },
+            )
         }
     }
 }
@@ -65,7 +71,13 @@ private val muted = ColorProvider(Color(0xFF5A576C))
 private val selectedBackground = ColorProvider(Color(0xFFD9D5E6))
 
 @Composable
-private fun PanelContent(widgetId: Int, view: PanelView, cache: PanelWidgetCache?, failed: Boolean) {
+private fun PanelContent(
+    widgetId: Int,
+    view: PanelView,
+    cache: PanelWidgetCache?,
+    failed: Boolean,
+    refreshing: Boolean,
+) {
     val context = LocalContext.current
     val wide = LocalSize.current.width >= 220.dp
     Column(
@@ -99,9 +111,23 @@ private fun PanelContent(widgetId: Int, view: PanelView, cache: PanelWidgetCache
         cache?.quota?.let { quota ->
             PanelLine(context.getString(R.string.widget_panel_ocg_month, quota.ocgMonthly), wide)
             PanelLine(context.getString(R.string.widget_panel_codex_week, quota.codexWeekly), wide)
+            quota.codexFiveHourRemaining?.let {
+                PanelLine(context.getString(R.string.widget_panel_codex_5h, it), wide)
+            }
+            val nextReset = shortResetTime(quota.codexFiveHourResetsAt)
+            if (nextReset != null) {
+                val nextNextReset = shortResetTime(quota.codexFiveHourNextReset)
+                val text = if (nextNextReset != null) {
+                    context.getString(R.string.widget_panel_codex_5h_resets, nextReset, nextNextReset)
+                } else {
+                    context.getString(R.string.widget_panel_codex_5h_next, nextReset)
+                }
+                PanelLine(text, wide, secondary = true)
+            }
         }
         cache?.titles?.forEach { PanelLine(it, wide) }
         when {
+            refreshing -> PanelLine(context.getString(R.string.widget_panel_loading), wide, secondary = true)
             failed -> {
                 PanelLine(context.getString(R.string.widget_panel_unavailable), wide, secondary = true)
                 val lastSuccess = cache?.let {

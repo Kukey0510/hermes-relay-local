@@ -65,7 +65,7 @@ class PanelWidgetRefreshReceiver : BroadcastReceiver() {
         val pending = goAsync()
         val job = receiverScope.launch {
             try {
-                withTimeoutOrNull(8_500) { refresh(appContext, widgetId, selected) }
+                withTimeoutOrNull(14_000) { refresh(appContext, widgetId, selected) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -83,17 +83,20 @@ class PanelWidgetRefreshReceiver : BroadcastReceiver() {
         val id = GlanceAppWidgetManager(context).getGlanceIdBy(widgetId)
         val widget = PanelWidget()
         var view = PanelView.QUOTA
+        var previousQuota: WidgetQuota? = null
         updateAppWidgetState(context, id) { prefs ->
             view = selection ?: PanelView.fromName(prefs[PanelView.selectedKey]) ?: PanelView.QUOTA
             prefs[PanelView.selectedKey] = view.name
+            previousQuota = PanelWidgetCache.decode(prefs[view.cacheKey])?.quota
+            prefs[PanelWidgetCache.refreshingAtKey] = System.currentTimeMillis()
         }
         widget.update(context, id)
 
         // Keystore initialization can block in a platform call. Keep the broadcast
         // deadline independent of that call, and cancel its job when we stop waiting.
-        val request = receiverScope.async(Dispatchers.IO) { fetch(context, view) }
+        val request = receiverScope.async(Dispatchers.IO) { fetch(context, view, previousQuota) }
         val result = try {
-            withTimeoutOrNull(6_000) { request.await() }
+            withTimeoutOrNull(12_000) { request.await() }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -102,6 +105,7 @@ class PanelWidgetRefreshReceiver : BroadcastReceiver() {
             request.cancel()
         }
         updateAppWidgetState(context, id) { prefs ->
+            prefs.remove(PanelWidgetCache.refreshingAtKey)
             if (result == null) {
                 prefs[view.failedKey] = true
             } else {
@@ -112,7 +116,7 @@ class PanelWidgetRefreshReceiver : BroadcastReceiver() {
         widget.update(context, id)
     }
 
-    private suspend fun fetch(context: Context, view: PanelView): PanelWidgetCache {
+    private suspend fun fetch(context: Context, view: PanelView, previousQuota: WidgetQuota?): PanelWidgetCache {
         val connection = checkNotNull(ConnectionStore.persistedActiveConnection(context).first())
         val bearer = checkNotNull(
             AuthManager(
@@ -131,7 +135,10 @@ class PanelWidgetRefreshReceiver : BroadcastReceiver() {
         )
         val cache = PanelWidgetCache(connection.id, connection.apiServerUrl)
         val content = when (view) {
-            PanelView.QUOTA -> cache.copy(quota = client.getPanelQuota().getOrThrow().widgetQuota())
+            PanelView.QUOTA -> cache.copy(
+                quota = client.getPanelQuota().getOrThrow().widgetQuota(previousQuota)
+                    ?: error("quota unavailable"),
+            )
             PanelView.IDEAS -> cache.copy(titles = client.getPanelIdeas().getOrThrow().widgetIdeaTitles())
             PanelView.MEMOS -> cache.copy(titles = client.getProjectMemos().getOrThrow().widgetTodoTitles())
         }
@@ -147,7 +154,7 @@ class PanelWidgetRefreshReceiver : BroadcastReceiver() {
         // Broadcast callbacks and refresh job bookkeeping are confined to the main thread.
         private val jobs = mutableMapOf<Int, Job>()
         private val http = OkHttpClient.Builder()
-            .callTimeout(5, TimeUnit.SECONDS)
+            .callTimeout(10, TimeUnit.SECONDS)
             .followRedirects(false)
             .build()
 

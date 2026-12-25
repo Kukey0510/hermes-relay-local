@@ -4703,4 +4703,7 @@
     <string name="widget_panel_memos_empty">暂无未完成待办</string>
     <string name="widget_panel_ocg_month">OCG 本月剩余 %1$d%%</string>
     <string name="widget_panel_codex_week">Codex 本周剩余 %1$d%%</string>
+    <string name="widget_panel_codex_5h">Codex 5h 剩余 %1$d%%</string>
+    <string name="widget_panel_codex_5h_next">下次 %1$s</string>
+    <string name="widget_panel_codex_5h_resets">下次 %1$s · 下下次 %2$s</string>
 </resources>
