@@ -4,7 +4,6 @@ import android.content.ClipData
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +19,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
@@ -80,6 +78,7 @@ internal fun InfoScreen(apiClient: () -> HermesApiClient?) {
     val quota = remember { PanelTabState<PanelQuota>() }
     val ideas = remember { PanelTabState<List<PanelIdea>>() }
     val tags = remember { PanelTabState<List<SessionTag>>() }
+    val expandedIdeaGroups = remember { mutableStateMapOf<String, Boolean>() }
     val expandedTags = remember { mutableStateMapOf<String, Boolean>() }
     var selected by rememberSaveable { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(false) }
@@ -107,15 +106,28 @@ internal fun InfoScreen(apiClient: () -> HermesApiClient?) {
                     1 -> panelContent(ideas, loading) { rows ->
                         if (rows.isEmpty()) item { Text(stringResource(R.string.tab_info_ideas_empty)) }
                         for ((status, group) in groupPanelIdeasByStatus(rows)) {
+                            val expanded = expandedIdeaGroups[status] == true
                             item {
-                                Text(
-                                    stringResource(R.string.tab_info_idea_group, status, group.size),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.labelLarge,
+                                ListItem(
+                                    modifier = Modifier.clickable(
+                                        onClickLabel = stringResource(
+                                            if (expanded) R.string.stats_collapse else R.string.stats_expand,
+                                        ),
+                                        role = Role.Button,
+                                        onClick = { expandedIdeaGroups[status] = !expanded },
+                                    ),
+                                    headlineContent = {
+                                        Text(stringResource(R.string.tab_info_idea_group, status, group.size))
+                                    },
+                                    trailingContent = {
+                                        Icon(if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null)
+                                    },
                                 )
                             }
-                            items(group) { idea ->
-                                key(idea.id) { IdeaRow(idea) { openIdea = idea } }
+                            if (expanded) {
+                                items(group) { idea ->
+                                    key(idea.id) { IdeaRow(idea) { openIdea = idea } }
+                                }
                             }
                         }
                     }
@@ -220,34 +232,10 @@ private fun IdeaRow(idea: PanelIdea, onClick: () -> Unit) {
     } else {
         title
     }
-    val artifactNames = remember(idea.artifacts) {
-        idea.artifacts.mapNotNull { path ->
-            path.substringAfterLast('/').substringAfterLast('\\').takeIf { it.isNotBlank() }
-        }.joinToString(" · ")
-    }
-
     ListItem(
         modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
         headlineContent = {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (status.isNotEmpty()) PanelBadge(status, Modifier.widthIn(max = 80.dp))
-                Text(summary.ifBlank { idea.id.content }, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        },
-        supportingContent = if (artifactNames.isNotEmpty()) {
-            {
-                Text(
-                    artifactNames,
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
-        } else {
-            null
+            Text(summary.ifBlank { idea.id.content }, maxLines = 1, overflow = TextOverflow.Ellipsis)
         },
     )
 }

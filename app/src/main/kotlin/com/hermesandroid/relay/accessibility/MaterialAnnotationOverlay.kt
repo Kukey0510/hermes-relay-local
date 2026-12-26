@@ -46,7 +46,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.axiomlabs.hermesrelay.localvision.isValidLocalVisionGame
 import com.hermesandroid.relay.R
 import com.hermesandroid.relay.network.upstream.models.MaterialAnnotation
 import com.hermesandroid.relay.network.upstream.models.MaterialAnnotation.Point
@@ -63,15 +62,13 @@ internal fun MaterialAnnotationOverlay(
     pngBase64: String,
     shotId: String,
     meta: MaterialShotMeta,
-    contextGame: String?,
     onUpload: suspend (MaterialUpload) -> Result<Unit>,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var game by remember { mutableStateOf(contextGame.orEmpty()) }
+    var fileName by remember(shotId) { mutableStateOf(shotId) }
     var boxMode by remember { mutableStateOf(false) }
-    var corner by remember { mutableStateOf<Point?>(null) }
     var items by remember { mutableStateOf(emptyList<MaterialAnnotation>()) }
     var uploading by remember { mutableStateOf(false) }
 
@@ -81,27 +78,10 @@ internal fun MaterialAnnotationOverlay(
         MaterialImage(
             bitmap = bitmap,
             items = items,
-            corner = corner,
+            boxMode = boxMode,
             modifier = Modifier.weight(1f).fillMaxWidth(),
             inputEnabled = !uploading,
-        ) { point ->
-            if (!boxMode) {
-                items = items + point
-            } else {
-                val first = corner
-                if (first == null) {
-                    corner = point
-                } else {
-                    val rect = materialRect(first, point)
-                    if (rect != null) {
-                        items = items + rect
-                        corner = null
-                    } else {
-                        Toast.makeText(context, R.string.material_distinct_corner, Toast.LENGTH_SHORT).show()
-                    }
-                }
-            }
-        }
+        ) { annotation -> items = items + annotation }
 
         Column(
             Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 8.dp),
@@ -112,10 +92,7 @@ internal fun MaterialAnnotationOverlay(
             ) {
                 FilterChip(
                     selected = !boxMode,
-                    onClick = {
-                        boxMode = false
-                        corner = null
-                    },
+                    onClick = { boxMode = false },
                     label = { Text(stringResource(R.string.material_point)) },
                     enabled = !uploading,
                     modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
@@ -127,42 +104,35 @@ internal fun MaterialAnnotationOverlay(
                     enabled = !uploading,
                     modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
                 )
-                if (contextGame == null) {
-                    OutlinedTextField(
-                        value = game,
-                        onValueChange = { game = it },
-                        label = { Text(stringResource(R.string.material_game)) },
-                        singleLine = true,
-                        enabled = !uploading,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                OutlinedTextField(
+                    value = fileName,
+                    onValueChange = { fileName = it },
+                    label = { Text(stringResource(R.string.material_file_name)) },
+                    singleLine = true,
+                    enabled = !uploading,
+                    modifier = Modifier.weight(1f),
+                )
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(
-                    onClick = { if (corner != null) corner = null else items = items.dropLast(1) },
-                    enabled = !uploading && (corner != null || items.isNotEmpty()),
+                    onClick = { items = items.dropLast(1) },
+                    enabled = !uploading && items.isNotEmpty(),
                     modifier = Modifier.size(48.dp),
                 ) { Icon(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.material_undo)) }
                 IconButton(
-                    onClick = {
-                        items = emptyList()
-                        corner = null
-                    },
-                    enabled = !uploading && (items.isNotEmpty() || corner != null),
+                    onClick = { items = emptyList() },
+                    enabled = !uploading && items.isNotEmpty(),
                     modifier = Modifier.size(48.dp),
                 ) { Icon(Icons.Default.Delete, stringResource(R.string.material_clear)) }
                 Button(
                     onClick = {
-                        val selectedGame = game.trim()
-                        if (!isValidLocalVisionGame(selectedGame)) {
-                            Toast.makeText(context, R.string.material_game_required, Toast.LENGTH_SHORT).show()
-                        } else if (!uploading) {
+                        if (!uploading) {
+                            val name = normalizeMaterialShotName(fileName, shotId)
                             uploading = true
                             val annotations = MaterialAnnotations(version = 1, items = items)
                             scope.launch {
                                 try {
-                                    onUpload(MaterialUpload(selectedGame, shotId, meta, annotations, pngBase64)).getOrThrow()
+                                    onUpload(MaterialUpload("misc", name, meta, annotations, pngBase64)).getOrThrow()
                                     Toast.makeText(context, R.string.material_uploaded, Toast.LENGTH_SHORT).show()
                                     onDismiss()
                                 } catch (cancel: CancellationException) {
@@ -196,31 +166,42 @@ internal fun MaterialAnnotationOverlay(
 private fun MaterialImage(
     bitmap: Bitmap,
     items: List<MaterialAnnotation>,
-    corner: Point?,
+    boxMode: Boolean,
     modifier: Modifier,
     inputEnabled: Boolean,
-    onTap: (Point) -> Unit,
+    onAnnotate: (MaterialAnnotation) -> Unit,
 ) {
-    val currentOnTap by rememberUpdatedState(onTap)
+    val currentOnAnnotate by rememberUpdatedState(onAnnotate)
+    var preview by remember(bitmap, inputEnabled, boxMode) { mutableStateOf<Rect?>(null) }
     val imagePaint = remember { Paint(Paint.FILTER_BITMAP_FLAG) }
     val markPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
-    Canvas(modifier.pointerInput(bitmap, inputEnabled) {
+    Canvas(modifier.pointerInput(bitmap, inputEnabled, boxMode) {
         if (!inputEnabled) return@pointerInput
         awaitEachGesture {
             val down = awaitFirstDown()
             down.consume()
-            do {
-                val event = awaitPointerEvent()
-                val change = event.changes.singleOrNull() ?: return@awaitEachGesture
-                if (change.isConsumed || change.id != down.id ||
-                    (change.position - down.position).getDistance() > viewConfiguration.touchSlop
-                ) return@awaitEachGesture
-                change.consume()
-                if (!change.pressed) {
-                    val fit = MaterialImageFit(bitmap.width, bitmap.height, size.width, size.height)
-                    currentOnTap(fit.toImage(change.position.x, change.position.y))
+            val fit = MaterialImageFit(bitmap.width, bitmap.height, size.width, size.height)
+            val start = fit.toImage(down.position.x, down.position.y)
+            val slop = viewConfiguration.touchSlop
+            try {
+                while (true) {
+                    val change = awaitPointerEvent().changes.singleOrNull() ?: break
+                    if (change.isConsumed || change.id != down.id) break
+                    val distance = (change.position - down.position).getDistance()
+                    if (!boxMode && distance > slop) break
+                    change.consume()
+                    val end = fit.toImage(change.position.x, change.position.y)
+                    if (boxMode) {
+                        preview = materialDragRect(start, end, distance, slop)
+                        if (!change.pressed) preview?.let(currentOnAnnotate)
+                    } else if (!change.pressed) {
+                        currentOnAnnotate(end)
+                    }
+                    if (!change.pressed) break
                 }
-            } while (change.pressed)
+            } finally {
+                preview = null
+            }
         }
     }) {
         if (size.width <= 0 || size.height <= 0) return@Canvas
@@ -233,7 +214,7 @@ private fun MaterialImage(
         val ink = 0xFFFFD54F.toInt()
         markPaint.strokeWidth = 1.5.dp.toPx()
         markPaint.textSize = 13.dp.toPx()
-        for ((index, item) in (items + listOfNotNull(corner)).withIndex()) {
+        for ((index, item) in (items + listOfNotNull(preview)).withIndex()) {
             val (x, y) = when (item) {
                 is Point -> fit.displayX(item.x) to fit.displayY(item.y)
                 is Rect -> fit.displayX(item.x) to fit.displayY(item.y)

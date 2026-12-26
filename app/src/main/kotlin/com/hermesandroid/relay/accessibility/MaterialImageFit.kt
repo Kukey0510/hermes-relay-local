@@ -32,3 +32,20 @@ internal fun materialRect(
     if (w == 0 || h == 0) return null
     return MaterialAnnotation.Rect(minOf(first.x, second.x), minOf(first.y, second.y), w, h)
 }
+
+private val invalidShotNameChars = Regex("[^A-Za-z0-9\u4e00-\u9fff_-]")
+
+internal fun normalizeMaterialShotName(raw: String, fallback: String): String =
+    raw.trim()
+        .map { if (it.isWhitespace()) '_' else it }
+        .joinToString("")
+        .replace(invalidShotNameChars, "")
+        .take(64)
+        .ifEmpty { fallback }
+
+internal fun materialDragRect(
+    start: MaterialAnnotation.Point,
+    end: MaterialAnnotation.Point,
+    distance: Float,
+    touchSlop: Float,
+): MaterialAnnotation.Rect? = if (distance > touchSlop) materialRect(start, end) else null

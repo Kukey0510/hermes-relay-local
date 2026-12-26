@@ -46,12 +46,10 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
-import com.axiomlabs.hermesrelay.localvision.isValidLocalVisionGame
 import com.hermesandroid.relay.HermesRelayApp
 import com.hermesandroid.relay.R
 import com.hermesandroid.relay.network.upstream.models.MaterialShotMeta
 import com.hermesandroid.relay.script.runtime.ScriptRuntime
-import com.hermesandroid.relay.ui.scripts.ScriptCatalog
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.time.LocalDateTime
@@ -97,7 +95,6 @@ class MaterialCaptureOverlay(private val service: HermesAccessibilityService) {
     private var materialCapture: Job? = null
     private var materialView: ComposeView? = null
     private var materialParams: WindowManager.LayoutParams? = null
-    private var selectedGame: String? = null
     private var controlsDragging = false
     private var dragLayoutX = 0f
     private var dragLayoutY = 0f
@@ -105,10 +102,9 @@ class MaterialCaptureOverlay(private val service: HermesAccessibilityService) {
 
     val hasWindows: Boolean get() = controls != null || suspendedControls != null || materialView != null
 
-    fun showControls(game: String? = null): String? {
+    fun showControls(): String? {
         gate()?.let { return it }
         return try {
-            selectedGame = game?.takeIf(::isValidLocalVisionGame)
             mountControls()
             activity()
             null
@@ -335,7 +331,6 @@ class MaterialCaptureOverlay(private val service: HermesAccessibilityService) {
         handler.removeCallbacks(idleTimeout)
         removeMaterial()
         suspendedControls = null
-        selectedGame = null
         controls?.let { remove(it) }
         controls = null; controlParams = null
         owner?.stop(); owner = null
@@ -351,7 +346,6 @@ class MaterialCaptureOverlay(private val service: HermesAccessibilityService) {
         val layout = controlParams ?: return
         val connection = (service.application as HermesRelayApp).runtime.connectionViewModel
         val connectionId = connection.activeConnectionId.value
-        val game = selectedGame
         activity()
         materialCapture = scope.launch(Dispatchers.Main) {
             if (ScriptRuntime.isRunning()) return@launch
@@ -374,13 +368,12 @@ class MaterialCaptureOverlay(private val service: HermesAccessibilityService) {
                     "Material bitmap ${bitmap.width}x${bitmap.height} at rotation ${rotation * 90} " +
                         "does not match display ${metrics.widthPixels}x${metrics.heightPixels} at rotation ${display.rotation * 90}"
                 }
-                val (encoded, contextGame) = withContext(Dispatchers.IO) {
+                val encoded = withContext(Dispatchers.IO) {
                     val png = ByteArrayOutputStream()
                     if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, png)) {
                         throw IOException("Material screenshot PNG encoding failed")
                     }
-                    Base64.encodeToString(png.toByteArray(), Base64.NO_WRAP) to
-                        (game ?: gameForPackage(targetPackage))
+                    Base64.encodeToString(png.toByteArray(), Base64.NO_WRAP)
                 }
                 val meta = MaterialShotMeta(bitmap.width, bitmap.height, rotation * 90, targetPackage,
                     "${Build.MANUFACTURER} ${Build.MODEL}")
@@ -393,7 +386,7 @@ class MaterialCaptureOverlay(private val service: HermesAccessibilityService) {
                     setViewTreeSavedStateRegistryOwner(lifecycleOwner)
                     setContent {
                         MaterialTheme {
-                            MaterialAnnotationOverlay(bitmap, encoded, shotId, meta, contextGame, onUpload = { upload ->
+                            MaterialAnnotationOverlay(bitmap, encoded, shotId, meta, onUpload = { upload ->
                                 val client = connection.panelApiClientForConnection(connectionId)
                                 if (client != null) client.uploadMaterial(upload)
                                 else Result.failure(IOException(service.getString(R.string.material_api_unavailable)))
@@ -416,17 +409,6 @@ class MaterialCaptureOverlay(private val service: HermesAccessibilityService) {
                 restoreFromMaterial()
             }
         }
-    }
-
-    private fun gameForPackage(packageName: String): String? {
-        if (packageName.isBlank()) return null
-        return runCatching {
-            ScriptRuntime.gamesDeclaration(ScriptCatalog.readContent(service)).entries
-                .filter { (game, declaration) ->
-                    declaration.packageName == packageName && isValidLocalVisionGame(game)
-                }
-                .singleOrNull()?.key
-        }.onFailure { Log.w(TAG, "Material game context unavailable", it) }.getOrNull()
     }
 
     private fun removeMaterial() {

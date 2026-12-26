@@ -8,4 +8,5 @@
     <string name="scripts_material_capture">Capture material</string>
     <string name="scripts_material_library">Material library</string>
     <string name="scripts_material_library_load_error">Couldn’t load the material library.</string>
+    <string name="material_file_name">File name</string>
 </resources>

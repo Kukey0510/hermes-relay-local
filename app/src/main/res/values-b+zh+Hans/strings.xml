@@ -4673,9 +4673,7 @@
     <string name="material_restore_failed">无法重新打开截屏浮窗</string>
     <string name="material_point">点</string>
     <string name="material_rect">框</string>
-    <string name="material_distinct_corner">请点击横纵坐标均不同的对角</string>
-    <string name="material_game">游戏目录名</string>
-    <string name="material_game_required">请输入游戏目录名，可用英文字母、数字、下划线和短横线</string>
+    <string name="material_file_name">文件名</string>
     <string name="material_undo">撤销</string>
     <string name="material_clear">清空</string>
     <string name="material_upload">上传</string>

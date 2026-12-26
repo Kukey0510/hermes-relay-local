@@ -12,6 +12,33 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class MaterialAnnotationTest {
+    @Test fun shotNamePreservesDefaultAndSanitizesCustomNames() {
+        val fallback = "s20261226-090000-ab12"
+        assertEquals(fallback, normalizeMaterialShotName(fallback, fallback))
+        assertEquals("云图_关卡_1-A", normalizeMaterialShotName("  云图 关卡\t1-A!./  ", fallback))
+        assertEquals("图".repeat(64), normalizeMaterialShotName("图".repeat(65), fallback))
+        assertEquals(fallback, normalizeMaterialShotName("  ", fallback))
+        assertEquals(fallback, normalizeMaterialShotName("../?!", fallback))
+    }
+
+    @Test fun boxDragRequiresMovementBeyondViewSlop() {
+        val start = Point(10, 20)
+        val end = Point(40, 60)
+        assertNull(materialDragRect(start, end, 7f, 8f))
+        assertNull(materialDragRect(start, end, 8f, 8f))
+        assertEquals(Rect(10, 20, 30, 40), materialDragRect(start, end, 9f, 8f))
+    }
+
+    @Test fun reverseDragUsesTopLeftOrigin() {
+        assertEquals(Rect(5, 6, 15, 24), materialDragRect(Point(20, 30), Point(5, 6), 30f, 8f))
+    }
+
+    @Test fun axisAlignedDragsAreIgnored() {
+        val start = Point(5, 6)
+        assertNull(materialDragRect(start, Point(5, 30), 24f, 8f))
+        assertNull(materialDragRect(start, Point(30, 6), 25f, 8f))
+    }
+
     @Test fun landscapeImageUsesVerticalLetterboxAndRoundsToOriginalPixels() {
         val fit = MaterialImageFit(2460, 1080, 1230, 740)
         assertEquals(0.5f, fit.scale, 0f)

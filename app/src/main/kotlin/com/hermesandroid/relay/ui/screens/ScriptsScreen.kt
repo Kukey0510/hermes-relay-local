@@ -125,7 +125,7 @@ fun ScriptsScreen(apiClient: HermesApiClient?, onOpenScript: (String) -> Unit) {
                         val error = if (service == null) {
                             context.getString(R.string.bridge_accessibility_needed)
                         } else {
-                            service.materialCaptureOverlay.showControls(selectedGames.singleOrNull())
+                            service.materialCaptureOverlay.showControls()
                         }
                         if (error != null) android.widget.Toast.makeText(context, error, android.widget.Toast.LENGTH_SHORT).show()
                     }) { Text(stringResource(R.string.scripts_material_capture)) }
