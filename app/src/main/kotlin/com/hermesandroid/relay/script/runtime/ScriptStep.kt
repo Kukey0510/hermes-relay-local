@@ -46,6 +46,8 @@ sealed interface ScriptStep {
         override val timeoutMs: Long? = null,
         override val retries: Int = 0,
         val game: String? = null,
+        /** false = 用最近一帧缓存（≤500ms 或画面未变）而不是强制重新取帧；同一静止画面上连做多次模板比对时省取帧时间。默认 true = 旧行为。 */
+        val fresh: Boolean = true,
     ) : ScriptStep
     data class TapText(val text: String, override val id: String? = null,
         override val timeoutMs: Long? = null, override val retries: Int = 0) : ScriptStep
@@ -237,6 +239,7 @@ object ScriptStepSerializer : KSerializer<ScriptStep> {
                     offsetY = text("offset_y")?.toInt() ?: 0,
                     tap = (json["tap"] as? JsonPrimitive)?.booleanOrNull ?: true,
                     game = game(),
+                    fresh = (json["fresh"] as? JsonPrimitive)?.booleanOrNull ?: true,
                     id = id,
                     timeoutMs = timeout,
                     retries = retries,
@@ -399,6 +402,7 @@ object ScriptStepSerializer : KSerializer<ScriptStep> {
                 put("offset_y", value.offsetY)
                 if (!value.tap) put("tap", false)
                 value.game?.let { put("game", it) }
+                if (!value.fresh) put("fresh", false)
             }
             is ScriptStep.TapText -> { put("op", "tapText"); put("text", value.text) }
             is ScriptStep.Wait -> { put("op", "wait"); put("ms", value.ms) }

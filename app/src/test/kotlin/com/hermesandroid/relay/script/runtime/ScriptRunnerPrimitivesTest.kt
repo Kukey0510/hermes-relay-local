@@ -271,6 +271,31 @@ class ScriptRunnerPrimitivesTest {
         assertEquals(noTap, Json.decodeFromString<ScriptStep>(encoded))
     }
 
+    @Test fun tapTemplateFreshFalseRoundTripsAndSerializesOnlyWhenFalse() {
+        val legacy = """{"op":"tap_template","template":"pool.png","min":0.9,"optional":false,"offset_x":0,"offset_y":0}"""
+        val defaultStep = Json.decodeFromString<ScriptStep>(legacy) as ScriptStep.TapTemplate
+        assertTrue(defaultStep.fresh)
+        val explicitTrue = Json.decodeFromString<ScriptStep>(legacy.dropLast(1) + ",\"fresh\":true}")
+        assertEquals(defaultStep, explicitTrue)
+        assertEquals(legacy, Json.encodeToString(ScriptStepSerializer, defaultStep))
+        assertEquals(legacy, Json.encodeToString(ScriptStepSerializer, explicitTrue))
+
+        val cached = defaultStep.copy(fresh = false)
+        val encoded = Json.encodeToString(ScriptStepSerializer, cached)
+        assertEquals(legacy.dropLast(1) + ",\"fresh\":false}", encoded)
+        assertEquals(cached, Json.decodeFromString<ScriptStep>(encoded))
+    }
+
+    @Test fun tapTemplateForwardsFreshFlagToAccess() = runTest {
+        val access = Access()
+        val result = ScriptRunner().run(script(steps = arrayOf(
+            ScriptStep.TapTemplate("pool.png", optional = true, fresh = false),
+            ScriptStep.TapTemplate("pool.png", optional = true),
+        )), access)
+        assertTrue(result.success)
+        assertEquals(listOf(false, true), access.templateFresh)
+    }
+
     @Test fun tapTemplateIsGuardedBeforeMatching() = runTest {
         val access = Access().apply { foreground = "com.android.systemui" }
         val result = ScriptRunner().run(script(steps = arrayOf(
@@ -386,6 +411,7 @@ class ScriptRunnerPrimitivesTest {
         val tapPoints = mutableListOf<Pair<Int, Int>>()
         var templateHit: String? = null
         val templateCalls = mutableListOf<ScriptStep.TapTemplate>()
+        val templateFresh = mutableListOf<Boolean>()
         var snapshotThrows = false
         val texts = mutableListOf<String>()
         val snapshots = mutableListOf<String>()
@@ -400,6 +426,11 @@ class ScriptRunnerPrimitivesTest {
             val hit = templateHit ?: return null
             val (x, y) = hit.substringAfterLast(':').split(',').map { it.toInt() }
             return if (!tap || tap(x, y)) hit else null
+        }
+        override suspend fun tapTemplate(name: String, area: List<Int>?, minScore: Double,
+            offsetX: Int, offsetY: Int, tap: Boolean, game: String?, fresh: Boolean): String? {
+            templateFresh += fresh
+            return tapTemplate(name, area, minScore, offsetX, offsetY, tap)
         }
         override suspend fun tapText(text: String): Boolean { texts += text; return true }
         override suspend fun probe(expect: String, timeoutMs: Long) = false

@@ -22,6 +22,10 @@ interface ScriptAccess {
     suspend fun tapTemplate(name: String, area: List<Int>?, minScore: Double,
         offsetX: Int, offsetY: Int, tap: Boolean, game: String?): String? =
         tapTemplate(name, area, minScore, offsetX, offsetY, tap)
+    /** Same as the game overload plus a [fresh] switch: false reuses the cached last frame instead of forcing a fresh capture. */
+    suspend fun tapTemplate(name: String, area: List<Int>?, minScore: Double,
+        offsetX: Int, offsetY: Int, tap: Boolean, game: String?, fresh: Boolean): String? =
+        tapTemplate(name, area, minScore, offsetX, offsetY, tap, game)
     suspend fun tapText(text: String): Boolean
     suspend fun swipe(fromX: Int, fromY: Int, toX: Int, toY: Int, durationMs: Long): Boolean = false
     fun screenOn(): Boolean = true
@@ -225,7 +229,7 @@ class ScriptRunner {
             } else StepOutcome(access.longPress(step.x, step.y, nodeId = null, duration = step.durationMs), "long_press")
             is ScriptStep.TapTemplate -> {
                 val hit = access.tapTemplate(step.template, step.area, step.min, step.offsetX, step.offsetY, step.tap,
-                    step.game ?: templateGameForPackages(targetPackages))
+                    step.game ?: templateGameForPackages(targetPackages), step.fresh)
                 if (hit != null) {
                     val (_, score, point) = hit.split(':', limit = 3)
                     step.asName?.takeIf { it.isNotEmpty() }?.let { variables[it] = point }

@@ -353,9 +353,17 @@ object ScriptRuntime {
             tapTemplate(name, area, minScore, offsetX, offsetY, tap, null)
 
         override suspend fun tapTemplate(name: String, area: List<Int>?, minScore: Double,
-            offsetX: Int, offsetY: Int, tap: Boolean, game: String?): String? {
+            offsetX: Int, offsetY: Int, tap: Boolean, game: String?): String? =
+            matchTemplateFrame(name, area, minScore, offsetX, offsetY, tap, game, fresh = true)
+
+        override suspend fun tapTemplate(name: String, area: List<Int>?, minScore: Double,
+            offsetX: Int, offsetY: Int, tap: Boolean, game: String?, fresh: Boolean): String? =
+            matchTemplateFrame(name, area, minScore, offsetX, offsetY, tap, game, fresh)
+
+        private suspend fun matchTemplateFrame(name: String, area: List<Int>?, minScore: Double,
+            offsetX: Int, offsetY: Int, tap: Boolean, game: String?, fresh: Boolean): String? {
             val foreground = foregroundPackage()?.takeIf { it.isNotBlank() } ?: return null
-            val frame = capture?.captureLocalFrame(fresh = true)?.getOrNull() ?: return null
+            val frame = capture?.captureLocalFrame(fresh = fresh)?.getOrNull() ?: return null
             val searchArea = area?.let { (x, y, w, h) ->
                 if (x < 0 || y < 0 || w <= 0 || h <= 0 ||
                     x.toLong() + w > frame.width || y.toLong() + h > frame.height
