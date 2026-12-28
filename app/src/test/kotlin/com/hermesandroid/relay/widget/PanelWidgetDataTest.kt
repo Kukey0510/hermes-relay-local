@@ -42,9 +42,49 @@ class PanelWidgetDataTest {
         )
 
         assertEquals(
-            WidgetQuota(65, 55, 30, "12-25 20:32", "12-26 01:32"),
+            WidgetQuota(65, 55, 30, "12-25 20:32", "12-26 01:32", stale = true),
             partial.widgetQuota(previous),
         )
+    }
+
+    @Test
+    fun quotaMarksStaleOnlyWhenAFallbackWasUsed() {
+        val previous = WidgetQuota(ocgMonthly = 50, codexWeekly = 40)
+        val full = PanelQuota(
+            ocg = PanelOcgQuota(monthly = PanelQuotaWindow(35.0)),
+            codex = PanelCodexQuota(fiveHours = PanelQuotaWindow(70.0), weekly = PanelQuotaWindow(45.0)),
+        )
+        assertEquals(false, full.widgetQuota(previous)?.stale)
+        val missingWeekly = PanelQuota(
+            ocg = PanelOcgQuota(monthly = PanelQuotaWindow(35.0)),
+            codex = PanelCodexQuota(fiveHours = PanelQuotaWindow(70.0)),
+        )
+        assertEquals(true, missingWeekly.widgetQuota(previous)?.stale)
+    }
+
+    @Test
+    fun statusItemsWarnOnOfflineOrMissingPermissions() {
+        val ok = WidgetStatus(
+            relayConnected = true,
+            relayLastConnectedAt = 1L,
+            screenCapturePermitted = true,
+            accessibilityEnabled = true,
+        )
+        assertEquals(
+            listOf(WidgetStatusItem.RELAY_ONLINE, WidgetStatusItem.SCREEN_OK, WidgetStatusItem.ACCESSIBILITY_OK),
+            ok.items(),
+        )
+        assertEquals(false, ok.items().any { it.warning })
+        val bad = ok.copy(relayConnected = false, screenCapturePermitted = false, accessibilityEnabled = false)
+        assertEquals(
+            listOf(
+                WidgetStatusItem.RELAY_OFFLINE,
+                WidgetStatusItem.SCREEN_MISSING,
+                WidgetStatusItem.ACCESSIBILITY_MISSING,
+            ),
+            bad.items(),
+        )
+        assertEquals(true, bad.items().all { it.warning })
     }
 
     @Test

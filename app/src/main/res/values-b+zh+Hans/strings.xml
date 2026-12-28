@@ -4704,4 +4704,15 @@
     <string name="widget_panel_codex_5h">Codex 5h 剩余 %1$d%%</string>
     <string name="widget_panel_codex_5h_next">下次 %1$s</string>
     <string name="widget_panel_codex_5h_resets">下次 %1$s · 下下次 %2$s</string>
+    <string name="widget_panel_status">状态</string>
+    <string name="widget_panel_status_empty">暂无状态</string>
+    <string name="widget_panel_refresh_button">↻ 刷新</string>
+    <string name="widget_panel_stale">含上次旧值</string>
+    <string name="widget_panel_relay_online">Relay 在线</string>
+    <string name="widget_panel_relay_offline">Relay 离线</string>
+    <string name="widget_panel_last_online">上次在线 %1$s</string>
+    <string name="widget_panel_screen_ok">截屏权限 · 开</string>
+    <string name="widget_panel_screen_missing">截屏权限 · 关</string>
+    <string name="widget_panel_accessibility_ok">无障碍 · 开</string>
+    <string name="widget_panel_accessibility_missing">无障碍 · 关</string>
 </resources>

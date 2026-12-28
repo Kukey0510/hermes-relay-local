@@ -56,6 +56,7 @@ class PanelWidgetRefreshReceiver : BroadcastReceiver() {
         val widgetId = intent.getIntExtra(
             AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID,
         )
+        Log.i("PanelWidget", "onReceive action=$action widgetId=$widgetId")
         val appContext = context.applicationContext
         val owner = ComponentName(appContext, PanelWidgetReceiver::class.java)
         if (AppWidgetManager.getInstance(appContext).getAppWidgetInfo(widgetId)?.provider != owner) return
@@ -91,6 +92,16 @@ class PanelWidgetRefreshReceiver : BroadcastReceiver() {
             prefs[PanelWidgetCache.refreshingAtKey] = System.currentTimeMillis()
         }
         widget.update(context, id)
+
+        // B37：状态页只读本地状态（relay 连接 + 截屏/无障碍权限），不用打服务器。
+        if (view == PanelView.STATUS) {
+            updateAppWidgetState(context, id) { prefs ->
+                prefs.remove(PanelWidgetCache.refreshingAtKey)
+                prefs.remove(view.failedKey)
+            }
+            widget.update(context, id)
+            return
+        }
 
         // Keystore initialization can block in a platform call. Keep the broadcast
         // deadline independent of that call, and cancel its job when we stop waiting.
@@ -141,6 +152,8 @@ class PanelWidgetRefreshReceiver : BroadcastReceiver() {
             )
             PanelView.IDEAS -> cache.copy(titles = client.getPanelIdeas().getOrThrow().widgetIdeaTitles())
             PanelView.MEMOS -> cache.copy(titles = client.getProjectMemos().getOrThrow().widgetTodoTitles())
+            // 状态页在 refresh() 里就提前 return 了，走不到这里；保留分支让 when 穷尽。
+            PanelView.STATUS -> cache.copy(titles = emptyList())
         }
         return content.copy(fetchedAt = System.currentTimeMillis())
     }

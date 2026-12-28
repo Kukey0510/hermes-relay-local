@@ -15,7 +15,8 @@ import kotlinx.serialization.json.Json
 internal enum class PanelView(val label: Int, val emptyLabel: Int) {
     QUOTA(R.string.widget_panel_quota, R.string.widget_panel_quota_empty),
     IDEAS(R.string.widget_panel_ideas, R.string.widget_panel_ideas_empty),
-    MEMOS(R.string.widget_panel_memos, R.string.widget_panel_memos_empty);
+    MEMOS(R.string.widget_panel_memos, R.string.widget_panel_memos_empty),
+    STATUS(R.string.widget_panel_status, R.string.widget_panel_status_empty);
 
     val cacheKey get() = stringPreferencesKey("cache_$name")
     val failedKey get() = booleanPreferencesKey("failed_$name")
@@ -53,18 +54,22 @@ internal data class WidgetQuota(
     val codexFiveHourRemaining: Int? = null,
     val codexFiveHourResetsAt: String? = null,
     val codexFiveHourNextReset: String? = null,
+    /** true = 这次响应缺字段，下面某些数字是沿用的上一次旧值（B36：别把旧数字当真值显示）。 */
+    val stale: Boolean = false,
 )
 
 internal fun PanelQuota.widgetQuota(previous: WidgetQuota? = null): WidgetQuota? {
     val ocgMonthly = ocg.monthly?.remainingPercent ?: previous?.ocgMonthly ?: return null
     val codexWeekly = codex.weekly?.remainingPercent ?: previous?.codexWeekly ?: return null
     val fiveHour = codex.fiveHours
+    val fiveHourFromPrevious = fiveHour?.remainingPercent == null && previous?.codexFiveHourRemaining != null
     return WidgetQuota(
         ocgMonthly = ocgMonthly,
         codexWeekly = codexWeekly,
         codexFiveHourRemaining = fiveHour?.remainingPercent ?: previous?.codexFiveHourRemaining,
         codexFiveHourResetsAt = fiveHour?.resetsAt ?: previous?.codexFiveHourResetsAt,
         codexFiveHourNextReset = fiveHour?.nextReset ?: previous?.codexFiveHourNextReset,
+        stale = ocg.monthly == null || codex.weekly == null || fiveHourFromPrevious,
     )
 }
 

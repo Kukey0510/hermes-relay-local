@@ -28,6 +28,7 @@ import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
@@ -47,6 +48,7 @@ internal class PanelWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val widgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
+        val status = PanelWidgetStatusReader.snapshot(context)
         val connections = ConnectionStore.persistedActiveConnection(context).catch { emit(null) }
         val initialConnection = connections.first()
         provideContent {
@@ -61,6 +63,7 @@ internal class PanelWidget : GlanceAppWidget() {
                 refreshing = (prefs[PanelWidgetCache.refreshingAtKey] ?: 0L).let {
                     it > 0L && System.currentTimeMillis() - it < 20_000L
                 },
+                status = status,
             )
         }
     }
@@ -68,6 +71,7 @@ internal class PanelWidget : GlanceAppWidget() {
 
 private val foreground = ColorProvider(Color(0xFF171826))
 private val muted = ColorProvider(Color(0xFF5A576C))
+private val warning = ColorProvider(Color(0xFFB3261E))
 private val selectedBackground = ColorProvider(Color(0xFFD9D5E6))
 
 @Composable
@@ -77,77 +81,139 @@ private fun PanelContent(
     cache: PanelWidgetCache?,
     failed: Boolean,
     refreshing: Boolean,
+    status: WidgetStatus,
 ) {
     val context = LocalContext.current
     val wide = LocalSize.current.width >= 220.dp
+    val refreshIntent = PanelWidgetRefreshReceiver.intent(
+        context, widgetId, PanelWidgetRefreshReceiver.REFRESH,
+    )
+    // B36：整块组件任意位置点一下都触发刷新（tab / 刷新按钮各有自己的 clickable，点它们仍走各自的分支）。
     Column(
         GlanceModifier.fillMaxSize().appWidgetBackground()
             .background(ColorProvider(Color(0xFFF6F4FB)))
+            .clickable(actionSendBroadcast(refreshIntent))
             .padding(horizontal = if (wide) 12.dp else 4.dp, vertical = 5.dp),
     ) {
+        // B36：tab 行不再用 forEach + 嵌套 Box（真机上三个 tab 一个都没渲染出来、只剩 ↻ 一个子项），
+        // 改成逐个写出、直接放 Row 里，也不用 defaultWeight。
         Row(
             GlanceModifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            PanelView.entries.forEach { tab ->
-                val label = context.getString(tab.label)
-                Box(
-                    modifier = if (wide) GlanceModifier.defaultWeight() else GlanceModifier,
-                    contentAlignment = Alignment.Center,
-                ) {
-                    PanelButton(
-                        label, label, tab == view, wide,
-                        PanelWidgetRefreshReceiver.selectIntent(context, widgetId, tab),
-                    )
-                }
-            }
             PanelButton(
-                "↻", context.getString(R.string.widget_panel_refresh), false, wide,
-                PanelWidgetRefreshReceiver.intent(context, widgetId, PanelWidgetRefreshReceiver.REFRESH),
+                context.getString(R.string.widget_panel_quota), context.getString(R.string.widget_panel_quota),
+                view == PanelView.QUOTA, wide,
+                PanelWidgetRefreshReceiver.selectIntent(context, widgetId, PanelView.QUOTA),
+            )
+            PanelButton(
+                context.getString(R.string.widget_panel_ideas), context.getString(R.string.widget_panel_ideas),
+                view == PanelView.IDEAS, wide,
+                PanelWidgetRefreshReceiver.selectIntent(context, widgetId, PanelView.IDEAS),
+            )
+            PanelButton(
+                context.getString(R.string.widget_panel_memos), context.getString(R.string.widget_panel_memos),
+                view == PanelView.MEMOS, wide,
+                PanelWidgetRefreshReceiver.selectIntent(context, widgetId, PanelView.MEMOS),
+            )
+            PanelButton(
+                context.getString(R.string.widget_panel_status), context.getString(R.string.widget_panel_status),
+                view == PanelView.STATUS, wide,
+                PanelWidgetRefreshReceiver.selectIntent(context, widgetId, PanelView.STATUS),
+            )
+            PanelButton(
+                if (wide) context.getString(R.string.widget_panel_refresh_button) else "↻",
+                context.getString(R.string.widget_panel_refresh), false, wide,
+                refreshIntent, tall = wide,
             )
         }
 
-        cache?.quota?.let { quota ->
-            PanelLine(context.getString(R.string.widget_panel_ocg_month, quota.ocgMonthly), wide)
-            PanelLine(context.getString(R.string.widget_panel_codex_week, quota.codexWeekly), wide)
-            quota.codexFiveHourRemaining?.let {
-                PanelLine(context.getString(R.string.widget_panel_codex_5h, it), wide)
-            }
-            val nextReset = shortResetTime(quota.codexFiveHourResetsAt)
-            if (nextReset != null) {
-                val nextNextReset = shortResetTime(quota.codexFiveHourNextReset)
-                val text = if (nextNextReset != null) {
-                    context.getString(R.string.widget_panel_codex_5h_resets, nextReset, nextNextReset)
-                } else {
-                    context.getString(R.string.widget_panel_codex_5h_next, nextReset)
+        if (view == PanelView.STATUS) {
+            StatusSection(context, status, wide)
+        } else {
+            cache?.quota?.let { quota ->
+                PanelLine(context.getString(R.string.widget_panel_ocg_month, quota.ocgMonthly), wide)
+                PanelLine(context.getString(R.string.widget_panel_codex_week, quota.codexWeekly), wide)
+                quota.codexFiveHourRemaining?.let {
+                    PanelLine(context.getString(R.string.widget_panel_codex_5h, it), wide)
                 }
-                PanelLine(text, wide, secondary = true)
+                val nextReset = shortResetTime(quota.codexFiveHourResetsAt)
+                if (nextReset != null) {
+                    val nextNextReset = shortResetTime(quota.codexFiveHourNextReset)
+                    val text = if (nextNextReset != null) {
+                        context.getString(R.string.widget_panel_codex_5h_resets, nextReset, nextNextReset)
+                    } else {
+                        context.getString(R.string.widget_panel_codex_5h_next, nextReset)
+                    }
+                    PanelLine(text, wide, secondary = true)
+                }
+                if (quota.stale) {
+                    PanelLine(context.getString(R.string.widget_panel_stale), wide, secondary = true)
+                }
             }
-        }
-        cache?.titles?.forEach { PanelLine(it, wide) }
-        when {
-            refreshing -> PanelLine(context.getString(R.string.widget_panel_loading), wide, secondary = true)
-            failed -> {
-                PanelLine(context.getString(R.string.widget_panel_unavailable), wide, secondary = true)
-                val lastSuccess = cache?.let {
-                    val time = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
-                        .format(Date(it.fetchedAt))
-                    context.getString(R.string.widget_panel_last_success, time)
-                } ?: context.getString(R.string.widget_panel_never_updated)
-                PanelLine(lastSuccess, wide, secondary = true)
+            val titles = cache?.titles.orEmpty()
+            if (titles.isNotEmpty()) PanelLine(titles[0], wide)
+            if (titles.size > 1) PanelLine(titles[1], wide)
+            if (titles.size > 2) PanelLine(titles[2], wide)
+            when {
+                refreshing -> PanelLine(context.getString(R.string.widget_panel_loading), wide, secondary = true)
+                failed -> {
+                    PanelLine(context.getString(R.string.widget_panel_unavailable), wide, secondary = true)
+                    val lastSuccess = cache?.let {
+                        context.getString(R.string.widget_panel_last_success, formatShortTime(it.fetchedAt))
+                    } ?: context.getString(R.string.widget_panel_never_updated)
+                    PanelLine(lastSuccess, wide, secondary = true)
+                }
+                cache == null -> PanelLine(context.getString(R.string.widget_panel_loading), wide)
+                cache.quota == null && cache.titles.isEmpty() -> PanelLine(context.getString(view.emptyLabel), wide)
             }
-            cache == null -> PanelLine(context.getString(R.string.widget_panel_loading), wide)
-            cache.quota == null && cache.titles.isEmpty() -> PanelLine(context.getString(view.emptyLabel), wide)
         }
     }
 }
 
 @Composable
-private fun PanelButton(label: String, description: String, selected: Boolean, wide: Boolean, intent: Intent) {
-    val background = if (selected) GlanceModifier.background(selectedBackground) else GlanceModifier
+private fun StatusSection(context: Context, status: WidgetStatus, wide: Boolean) {
+    val items = status.items()
+    if (items.size == 3) {
+        StatusLine(context, items[0], wide)
+        status.relayLastConnectedAt?.let {
+            PanelLine(context.getString(R.string.widget_panel_last_online, formatShortTime(it)), wide, secondary = true)
+        }
+        StatusLine(context, items[1], wide)
+        StatusLine(context, items[2], wide)
+    }
+}
+
+@Composable
+private fun StatusLine(context: Context, item: WidgetStatusItem, wide: Boolean) {
+    val text = when (item) {
+        WidgetStatusItem.RELAY_ONLINE -> context.getString(R.string.widget_panel_relay_online)
+        WidgetStatusItem.RELAY_OFFLINE -> context.getString(R.string.widget_panel_relay_offline)
+        WidgetStatusItem.SCREEN_OK -> context.getString(R.string.widget_panel_screen_ok)
+        WidgetStatusItem.SCREEN_MISSING -> context.getString(R.string.widget_panel_screen_missing)
+        WidgetStatusItem.ACCESSIBILITY_OK -> context.getString(R.string.widget_panel_accessibility_ok)
+        WidgetStatusItem.ACCESSIBILITY_MISSING -> context.getString(R.string.widget_panel_accessibility_missing)
+    }
+    Text(
+        text,
+        modifier = GlanceModifier.fillMaxWidth(),
+        maxLines = 1,
+        style = TextStyle(
+            color = if (item.warning) warning else foreground,
+            fontSize = if (wide) 13.sp else 11.sp,
+            fontWeight = if (item.warning) FontWeight.Bold else FontWeight.Normal,
+        ),
+    )
+}
+
+@Composable
+private fun PanelButton(label: String, description: String, selected: Boolean, wide: Boolean, intent: Intent,
+    tall: Boolean = false) {
+    var modifier = if (selected) GlanceModifier.background(selectedBackground) else GlanceModifier
+    if (tall) modifier = modifier.height(44.dp)
     Box(
-        modifier = background
+        modifier = modifier
             .clickable(actionSendBroadcast(intent))
             .semantics { contentDescription = description }
             .padding(horizontal = if (wide) 8.dp else 2.dp, vertical = 5.dp),
@@ -181,3 +247,6 @@ private fun PanelLine(text: String, wide: Boolean, secondary: Boolean = false) {
         ),
     )
 }
+
+private fun formatShortTime(ts: Long): String =
+    DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(ts))

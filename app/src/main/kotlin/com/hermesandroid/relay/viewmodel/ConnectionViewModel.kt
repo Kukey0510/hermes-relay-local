@@ -13,6 +13,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.hermesandroid.relay.auth.AuthManager
+import com.hermesandroid.relay.widget.PanelWidgetStatusStore
 import com.hermesandroid.relay.auth.AuthState
 import com.hermesandroid.relay.ui.theme.AppFont
 import com.hermesandroid.relay.ui.theme.AppThemes
@@ -4849,6 +4850,8 @@ class ConnectionViewModel(application: Application) : AndroidViewModel(applicati
             ) { state, endpoint -> state to endpoint?.role }
                 .distinctUntilChanged()
                 .collect { (state, role) ->
+                    // B37：桌面面板小组件的「状态」页读这个持久化标记（App 进程里才拿得到实时连接状态）。
+                    PanelWidgetStatusStore.record(ctx, state == ConnectionState.Connected)
                     val priorState = previousState
                     val priorRole = previousRole
                     previousState = state

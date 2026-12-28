@@ -4849,4 +4849,15 @@
     <string name="widget_panel_codex_5h">Codex 5h · %1$d%% left</string>
     <string name="widget_panel_codex_5h_next">Next %1$s</string>
     <string name="widget_panel_codex_5h_resets">Next %1$s · then %2$s</string>
+    <string name="widget_panel_status">Status</string>
+    <string name="widget_panel_status_empty">No status</string>
+    <string name="widget_panel_refresh_button">↻ Refresh</string>
+    <string name="widget_panel_stale">Includes stale values</string>
+    <string name="widget_panel_relay_online">Relay online</string>
+    <string name="widget_panel_relay_offline">Relay offline</string>
+    <string name="widget_panel_last_online">Last online %1$s</string>
+    <string name="widget_panel_screen_ok">Screen capture · on</string>
+    <string name="widget_panel_screen_missing">Screen capture · off</string>
+    <string name="widget_panel_accessibility_ok">Accessibility · on</string>
+    <string name="widget_panel_accessibility_missing">Accessibility · off</string>
 </resources>
