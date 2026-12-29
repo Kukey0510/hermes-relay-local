@@ -48,7 +48,9 @@ internal class PanelWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val widgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
-        val status = PanelWidgetStatusReader.snapshot(context)
+        // B38：状态快照绝不能把整块组件拖崩（读权限/设置抛异常时退回全 false）。
+        val status = runCatching { PanelWidgetStatusReader.snapshot(context) }
+            .getOrElse { WidgetStatus(false, null, false, false) }
         val connections = ConnectionStore.persistedActiveConnection(context).catch { emit(null) }
         val initialConnection = connections.first()
         provideContent {
@@ -88,11 +90,11 @@ private fun PanelContent(
     val refreshIntent = PanelWidgetRefreshReceiver.intent(
         context, widgetId, PanelWidgetRefreshReceiver.REFRESH,
     )
-    // B36：整块组件任意位置点一下都触发刷新（tab / 刷新按钮各有自己的 clickable，点它们仍走各自的分支）。
+    // B38：整块 Column 不再挂 clickable —— 给根容器加 clickable 会让 Glance 把整棵树包一层
+    // Box + ripple 图（真机上整块组件变空白）。刷新只走 tab 行末尾的刷新按钮。
     Column(
         GlanceModifier.fillMaxSize().appWidgetBackground()
             .background(ColorProvider(Color(0xFFF6F4FB)))
-            .clickable(actionSendBroadcast(refreshIntent))
             .padding(horizontal = if (wide) 12.dp else 4.dp, vertical = 5.dp),
     ) {
         // B36：tab 行不再用 forEach + 嵌套 Box（真机上三个 tab 一个都没渲染出来、只剩 ↻ 一个子项），
