@@ -21,6 +21,10 @@ import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
+import java.io.File
+import com.hermesandroid.relay.ui.scripts.ManualLoadResult
+import com.hermesandroid.relay.ui.scripts.manualRepository
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.OutlinedTextField
@@ -433,6 +437,16 @@ fun ScriptDetailScreen(scriptId: String, onBack: () -> Unit) {
     val result = remember(context) { ScriptCatalog.loadResult(context) }
     val defaults = (result as? ScriptCatalogResult.Loaded)?.entries.orEmpty()
     val entry = applyScriptTagOverrides(defaults, overrides).firstOrNull { it.id == scriptId }
+    val cacheRoot = remember(context) { File(context.filesDir, "script_manual") }
+    val repository = remember(context, scriptId) {
+        manualRepository(cacheRoot, scriptId, { connection.apiServerUrl.value }, connection::getApiKey)
+    }
+    var loaded by remember(scriptId) { mutableStateOf<ManualLoadResult?>(null) }
+    suspend fun loadManual() {
+        loaded = null
+        loaded = repository.load(scriptId)
+    }
+    LaunchedEffect(scriptId) { loadManual() }
     var editing by remember { mutableStateOf(false) }
     var running by remember { mutableStateOf(false) }
     Scaffold(
@@ -479,10 +493,26 @@ fun ScriptDetailScreen(scriptId: String, onBack: () -> Unit) {
                 }
                 item { DetailField(R.string.scripts_updated_label, entry.updatedAt) }
                 item { DetailField(R.string.scripts_description_label, entry.description) }
-                item {
-                    Text(stringResource(R.string.scripts_steps_label), style = MaterialTheme.typography.titleMedium)
-                    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        entry.steps.forEachIndexed { index, step -> Text(stringResource(R.string.scripts_step_number, index + 1, step)) }
+                val state = loaded
+                val manual = state?.manual
+                when {
+                    state == null -> item {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        Text(stringResource(R.string.manual_loading))
+                    }
+                    manual == null -> item {
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(12.dp)) {
+                                Text(stringResource(R.string.manual_failure, state.error.orEmpty()))
+                                TextButton(onClick = { scope.launch { loadManual() } }) {
+                                    Text(stringResource(R.string.manual_retry))
+                                }
+                            }
+                        }
+                    }
+                    else -> {
+                        if (state.stale) item { Text(stringResource(R.string.manual_offline)) }
+                        ManualSteps(manual, File(cacheRoot, "$scriptId/assets"))
                     }
                 }
                 item { DetailField(R.string.scripts_source_label, entry.sourceNote) }

@@ -4722,4 +4722,17 @@
     <string name="widget_panel_screen_missing">截屏权限 · 关</string>
     <string name="widget_panel_accessibility_ok">无障碍 · 开</string>
     <string name="widget_panel_accessibility_missing">无障碍 · 关</string>
+    <string name="manual_loading">正在加载说明书…</string>
+    <string name="manual_failure">说明书加载失败：%1$s</string>
+    <string name="manual_retry">重试</string>
+    <string name="manual_version">说明书版本 %1$s · 更新于 %2$s</string>
+    <string name="manual_offline">离线：显示的是本地缓存</string>
+    <string name="manual_expand">▸ 展开 %1$d 步</string>
+    <string name="manual_collapse">▾ 收起</string>
+    <string name="manual_then">是的话</string>
+    <string name="manual_else">否则</string>
+    <string name="manual_pages">用到的判据（页面识别）</string>
+    <string name="manual_need">需命中 %1$d 项</string>
+    <string name="manual_rotate">旋转 90°</string>
+    <string name="manual_close">关闭</string>
 </resources>

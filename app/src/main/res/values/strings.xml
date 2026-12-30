@@ -4867,4 +4867,17 @@
     <string name="widget_panel_screen_missing">Screen capture · off</string>
     <string name="widget_panel_accessibility_ok">Accessibility · on</string>
     <string name="widget_panel_accessibility_missing">Accessibility · off</string>
+    <string name="manual_loading">Loading manual…</string>
+    <string name="manual_failure">Could not load manual: %1$s</string>
+    <string name="manual_retry">Retry</string>
+    <string name="manual_version">Manual version %1$s · Updated %2$s</string>
+    <string name="manual_offline">Offline: Showing cached manual</string>
+    <string name="manual_expand">▸ Expand %1$d steps</string>
+    <string name="manual_collapse">▾ Collapse</string>
+    <string name="manual_then">If yes</string>
+    <string name="manual_else">Otherwise</string>
+    <string name="manual_pages">Page recognition criteria</string>
+    <string name="manual_need">Required matches: %1$d</string>
+    <string name="manual_rotate">Rotate 90°</string>
+    <string name="manual_close">Close</string>
 </resources>
