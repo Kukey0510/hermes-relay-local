@@ -164,9 +164,6 @@
                 android:resource="@xml/panel_widget_info" />
         </receiver>
 
-        <receiver
-            android:name=".widget.PanelWidgetRefreshReceiver"
-            android:exported="false" />
         <!-- Protects user-started active turns automatically; the optional
              "Persistent connection" setting extends the same foreground
              protection to idle/background connectivity (and relay-paired

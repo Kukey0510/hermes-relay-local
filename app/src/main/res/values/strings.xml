@@ -4837,6 +4837,13 @@
     <string name="widget_panel_ideas">Ideas</string>
     <string name="widget_panel_memos">Memos</string>
     <string name="widget_panel_refresh">Refresh</string>
+    <string name="widget_panel_refreshing">Refreshing…</string>
+    <string name="widget_panel_refreshed">%1$s refreshed %2$s</string>
+    <string name="widget_panel_refresh_failed">Refresh failed: %1$s</string>
+    <string name="widget_panel_updated_at">Updated %1$s</string>
+    <string name="widget_panel_timeout">Timed out</string>
+    <string name="widget_panel_disconnected">Not connected</string>
+    <string name="widget_panel_fetch_error">Fetch failed</string>
     <string name="widget_panel_loading">Loading…</string>
     <string name="widget_panel_unavailable">Unable to fetch</string>
     <string name="widget_panel_last_success">Last: %1$s</string>

@@ -435,10 +435,6 @@ fun ScriptDetailScreen(scriptId: String, onBack: () -> Unit) {
     val entry = applyScriptTagOverrides(defaults, overrides).firstOrNull { it.id == scriptId }
     var editing by remember { mutableStateOf(false) }
     var running by remember { mutableStateOf(false) }
-    var recentLogs by remember { mutableStateOf(emptyList<String>()) }
-    val runStore = remember(context) { ScriptRunStore(context.filesDir) }
-    LaunchedEffect(scriptId) { recentLogs = runStore.recentLines(50) }
-
     Scaffold(
         modifier = Modifier.testTag("scripts.detail"),
         topBar = { TopAppBar(
@@ -463,26 +459,17 @@ fun ScriptDetailScreen(scriptId: String, onBack: () -> Unit) {
                     Button(enabled = !running, onClick = {
                         running = true
                         scope.launch {
-                            val response = connection.bridgeCommandHandler.handleLocalCommand(
+                            connection.bridgeCommandHandler.handleLocalCommand(
                                 Envelope(channel = "bridge", type = "bridge.command", payload = buildJsonObject {
                                     put("request_id", java.util.UUID.randomUUID().toString())
                                     put("method", "POST"); put("path", "/script/run")
                                     put("body", buildJsonObject { put("scriptId", entry.id) })
                                 })
                             )
-                            recentLogs = runStore.recentLines(50).ifEmpty {
-                                listOf(response.errorCode ?: response.errorMessage ?: "-")
-                            }
                             running = false
                         }
                     }, modifier = Modifier.testTag("scripts.run")) {
                         Text(stringResource(if (running) R.string.scripts_running else R.string.scripts_run))
-                    }
-                }
-                if (recentLogs.isNotEmpty()) item {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(stringResource(R.string.scripts_recent_results), style = MaterialTheme.typography.titleMedium)
-                        recentLogs.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
                     }
                 }
                 item { DetailField(R.string.scripts_game_label, entry.game) }

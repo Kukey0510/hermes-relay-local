@@ -1,8 +1,5 @@
 package com.hermesandroid.relay.widget
 
-import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.longPreferencesKey
-import androidx.datastore.preferences.core.stringPreferencesKey
 import com.hermesandroid.relay.R
 import com.hermesandroid.relay.data.Connection
 import com.hermesandroid.relay.network.upstream.PanelIdea
@@ -18,11 +15,11 @@ internal enum class PanelView(val label: Int, val emptyLabel: Int) {
     MEMOS(R.string.widget_panel_memos, R.string.widget_panel_memos_empty),
     STATUS(R.string.widget_panel_status, R.string.widget_panel_status_empty);
 
-    val cacheKey get() = stringPreferencesKey("cache_$name")
-    val failedKey get() = booleanPreferencesKey("failed_$name")
+    val cacheKey get() = "cache_$name"
+    val failedKey get() = "failed_$name"
 
     companion object {
-        val selectedKey = stringPreferencesKey("selected_view")
+        const val selectedKey = "selected_view"
 
         fun fromName(name: String?): PanelView? = entries.firstOrNull { it.name == name }
     }
@@ -40,7 +37,7 @@ internal data class PanelWidgetCache(
         connection != null && connection.id == connectionId && connection.apiServerUrl == baseUrl
 
     companion object {
-        val refreshingAtKey = longPreferencesKey("refreshing_at")
+        const val refreshingAtKey = "refreshing_at"
 
         fun decode(raw: String?): PanelWidgetCache? =
             raw?.let { runCatching { Json.decodeFromString<PanelWidgetCache>(it) }.getOrNull() }
@@ -98,3 +95,7 @@ internal fun List<ProjectMemo>.widgetTodoTitles(): List<String> =
         )
         .take(3)
         .map { it.title }
+
+internal fun useWidePanel(widthDp: Int): Boolean = widthDp >= 220
+
+internal fun panelLines(rows: List<String>, footer: String): List<String> = rows.take(4) + footer

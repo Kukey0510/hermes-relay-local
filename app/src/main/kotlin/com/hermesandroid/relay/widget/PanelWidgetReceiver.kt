@@ -1,16 +1,14 @@
 package com.hermesandroid.relay.widget
 
 import android.appwidget.AppWidgetManager
-import android.content.BroadcastReceiver
+import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import android.os.Bundle
 import android.util.Log
-import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetManager
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
-import androidx.glance.appwidget.state.updateAppWidgetState
+import android.widget.Toast
+import com.hermesandroid.relay.R
 import com.hermesandroid.relay.auth.AuthManager
 import com.hermesandroid.relay.auth.CertPinStore
 import com.hermesandroid.relay.data.ConnectionStore
@@ -28,115 +26,136 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
+import java.net.SocketTimeoutException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
-class PanelWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = PanelWidget()
-
+class PanelWidgetReceiver : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
-        super.onUpdate(context, manager, appWidgetIds)
-        appWidgetIds.forEach { widgetId ->
-            context.sendBroadcast(
-                PanelWidgetRefreshReceiver.intent(context, widgetId, PanelWidgetRefreshReceiver.INITIAL_UPDATE),
-            )
+        receiveAsync {
+            appWidgetIds.forEach { render(context, manager, it) }
         }
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        manager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        receiveAsync { render(context, manager, appWidgetId) }
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
-        appWidgetIds.forEach { PanelWidgetRefreshReceiver.cancel(it) }
-        super.onDeleted(context, appWidgetIds)
+        appWidgetIds.forEach { id ->
+            jobs.remove(id)?.cancel()
+            context.panelPreferences(id).edit().clear().apply()
+        }
     }
-}
 
-class PanelWidgetRefreshReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val action = intent.action ?: return
-        val selected = PanelView.fromName(action.removePrefix(ACTION_PREFIX))
-        if (action != INITIAL_UPDATE && action != REFRESH && selected == null) return
-        val widgetId = intent.getIntExtra(
-            AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID,
-        )
+        val action = intent.action
+        val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         Log.i("PanelWidget", "onReceive action=$action widgetId=$widgetId")
-        val appContext = context.applicationContext
-        val owner = ComponentName(appContext, PanelWidgetReceiver::class.java)
-        if (AppWidgetManager.getInstance(appContext).getAppWidgetInfo(widgetId)?.provider != owner) return
-
-        if (action == INITIAL_UPDATE && jobs[widgetId]?.isActive == true) return
-        cancel(widgetId)
-        val pending = goAsync()
-        val job = receiverScope.launch {
-            try {
-                withTimeoutOrNull(14_000) { refresh(appContext, widgetId, selected) }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                Log.w("PanelWidget", "Widget state update failed")
-            }
+        val selection = tabs.entries.firstOrNull { it.value.second == action }?.key
+        if (selection == null && action != ACTION_REFRESH) {
+            super.onReceive(context, intent)
+            return
         }
-        jobs[widgetId] = job
-        job.invokeOnCompletion {
-            if (jobs[widgetId] == job) jobs.remove(widgetId)
-            pending.finish()
-        }
-    }
-
-    private suspend fun refresh(context: Context, widgetId: Int, selection: PanelView?) {
-        val id = GlanceAppWidgetManager(context).getGlanceIdBy(widgetId)
-        val widget = PanelWidget()
-        var view = PanelView.QUOTA
-        var previousQuota: WidgetQuota? = null
-        updateAppWidgetState(context, id) { prefs ->
-            view = selection ?: PanelView.fromName(prefs[PanelView.selectedKey]) ?: PanelView.QUOTA
-            prefs[PanelView.selectedKey] = view.name
-            previousQuota = PanelWidgetCache.decode(prefs[view.cacheKey])?.quota
-            prefs[PanelWidgetCache.refreshingAtKey] = System.currentTimeMillis()
-        }
-        widget.update(context, id)
-
-        // B37：状态页只读本地状态（relay 连接 + 截屏/无障碍权限），不用打服务器。
-        if (view == PanelView.STATUS) {
-            updateAppWidgetState(context, id) { prefs ->
-                prefs.remove(PanelWidgetCache.refreshingAtKey)
-                prefs.remove(view.failedKey)
-            }
-            widget.update(context, id)
+        val manager = AppWidgetManager.getInstance(context)
+        if (manager.getAppWidgetInfo(widgetId)?.provider != ComponentName(context, PanelWidgetReceiver::class.java)) return
+        val prefs = context.panelPreferences(widgetId)
+        if (selection != null) {
+            prefs.edit().putString(PanelView.selectedKey, selection.name).apply()
+            receiveAsync { render(context, manager, widgetId) }
             return
         }
 
-        // Keystore initialization can block in a platform call. Keep the broadcast
-        // deadline independent of that call, and cancel its job when we stop waiting.
-        val request = receiverScope.async(Dispatchers.IO) { fetch(context, view, previousQuota) }
-        val result = try {
-            withTimeoutOrNull(12_000) { request.await() }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            null
-        } finally {
-            request.cancel()
+        val view = prefs.selectedView()
+        jobs.remove(widgetId)?.cancel()
+        prefs.edit().putLong(PanelWidgetCache.refreshingAtKey, System.currentTimeMillis())
+            .putString("refreshing_view", view.name).apply()
+        showPanel(context, manager, widgetId, view, null, refreshing = true)
+        Toast.makeText(context, R.string.widget_panel_refreshing, Toast.LENGTH_SHORT).show()
+        val job = receiveAsync {
+            refresh(context, widgetId, view)
+            render(context, manager, widgetId)
         }
-        updateAppWidgetState(context, id) { prefs ->
-            prefs.remove(PanelWidgetCache.refreshingAtKey)
-            if (result == null) {
-                prefs[view.failedKey] = true
-            } else {
-                prefs.remove(view.failedKey)
-                prefs[view.cacheKey] = Json.encodeToString(result)
-            }
-        }
-        widget.update(context, id)
+        jobs[widgetId] = job
+        job.invokeOnCompletion { jobs.remove(widgetId, job) }
     }
 
-    private suspend fun fetch(context: Context, view: PanelView, previousQuota: WidgetQuota?): PanelWidgetCache {
-        val connection = checkNotNull(ConnectionStore.persistedActiveConnection(context).first())
-        val bearer = checkNotNull(
-            AuthManager(
-                context, ChannelMultiplexer(), receiverScope,
-                connectionId = connection.id,
-                tokenStoreKey = connection.tokenStoreKey,
-                eagerHydrate = false,
-            ).getApiKey(),
-        )
+    private fun receiveAsync(block: suspend () -> Unit): Job {
+        val pending = goAsync()
+        val job = receiverScope.launch {
+            try {
+                block()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("PanelWidget", "Update stopped: ${error.javaClass.simpleName}")
+            }
+        }
+        job.invokeOnCompletion { pending.finish() }
+        return job
+    }
+
+    private suspend fun refresh(context: Context, widgetId: Int, view: PanelView) {
+        val prefs = context.panelPreferences(widgetId)
+        val editor = prefs.edit().remove(PanelWidgetCache.refreshingAtKey).remove("refreshing_view")
+        val failure = try {
+            if (view == PanelView.STATUS) {
+                PanelWidgetStatusReader.snapshot(context)
+                editor.putLong("status_updated_at", System.currentTimeMillis())
+            } else {
+                val previous = PanelWidgetCache.decode(prefs.getString(view.cacheKey, null))
+                // A blocking keystore call must not extend the broadcast deadline.
+                val request = receiverScope.async(Dispatchers.IO) { fetch(context, view, previous) }
+                val result = try {
+                    withTimeoutOrNull(12_000) { request.await() }
+                } finally {
+                    request.cancel()
+                }
+                if (result == null) throw SocketTimeoutException()
+                editor.putString(view.cacheKey, Json.encodeToString(result))
+            }
+            null
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: SocketTimeoutException) {
+            R.string.widget_panel_timeout
+        } catch (_: Disconnected) {
+            R.string.widget_panel_disconnected
+        } catch (_: Exception) {
+            R.string.widget_panel_fetch_error
+        }
+        editor.putBoolean(view.failedKey, failure != null).apply()
+        val message = if (failure == null) {
+            val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+            context.getString(R.string.widget_panel_refreshed, context.getString(view.label), time)
+        } else {
+            context.getString(R.string.widget_panel_refresh_failed, context.getString(failure))
+        }
+        Log.i("PanelWidget", "widgetId=$widgetId view=$view result=$message")
+        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    }
+
+    private class Disconnected : Exception()
+
+    private suspend fun fetch(
+        context: Context,
+        view: PanelView,
+        previous: PanelWidgetCache?,
+    ): PanelWidgetCache {
+        val connection = ConnectionStore.persistedActiveConnection(context).first() ?: throw Disconnected()
+        val bearer = AuthManager(
+            context, ChannelMultiplexer(), receiverScope,
+            connectionId = connection.id,
+            tokenStoreKey = connection.tokenStoreKey,
+            eagerHydrate = false,
+        ).getApiKey() ?: throw Disconnected()
         val client = HermesApiClient(
             baseUrl = connection.apiServerUrl,
             apiKey = bearer,
@@ -144,6 +163,7 @@ class PanelWidgetRefreshReceiver : BroadcastReceiver() {
                 .certificatePinner(CertPinStore(context).buildPinnerSnapshotFor(connection.apiServerUrl))
                 .build(),
         )
+        val previousQuota = previous?.takeIf { it.belongsTo(connection) }?.quota
         val cache = PanelWidgetCache(connection.id, connection.apiServerUrl)
         val content = when (view) {
             PanelView.QUOTA -> cache.copy(
@@ -152,37 +172,18 @@ class PanelWidgetRefreshReceiver : BroadcastReceiver() {
             )
             PanelView.IDEAS -> cache.copy(titles = client.getPanelIdeas().getOrThrow().widgetIdeaTitles())
             PanelView.MEMOS -> cache.copy(titles = client.getProjectMemos().getOrThrow().widgetTodoTitles())
-            // 状态页在 refresh() 里就提前 return 了，走不到这里；保留分支让 when 穷尽。
-            PanelView.STATUS -> cache.copy(titles = emptyList())
+            PanelView.STATUS -> error("Local snapshot only")
         }
         return content.copy(fetchedAt = System.currentTimeMillis())
     }
 
     internal companion object {
-        private const val ACTION_PREFIX = "com.hermesandroid.relay.widget."
-        internal const val INITIAL_UPDATE = "${ACTION_PREFIX}INITIAL_UPDATE"
-        internal const val REFRESH = "${ACTION_PREFIX}REFRESH"
-
+        const val ACTION_REFRESH = "com.hermesandroid.relay.widget.REFRESH"
         private val receiverScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-        // Broadcast callbacks and refresh job bookkeeping are confined to the main thread.
         private val jobs = mutableMapOf<Int, Job>()
         private val http = OkHttpClient.Builder()
             .callTimeout(10, TimeUnit.SECONDS)
             .followRedirects(false)
             .build()
-
-        fun cancel(widgetId: Int) {
-            jobs.remove(widgetId)?.cancel()
-        }
-
-        fun intent(context: Context, widgetId: Int, action: String): Intent =
-            Intent(context, PanelWidgetRefreshReceiver::class.java)
-                .setAction(action)
-                .setData(Uri.Builder().scheme("hermes-widget").authority("panel")
-                    .appendPath(widgetId.toString()).appendPath(action).build())
-                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
-
-        fun selectIntent(context: Context, widgetId: Int, view: PanelView): Intent =
-            intent(context, widgetId, "$ACTION_PREFIX${view.name}")
     }
 }

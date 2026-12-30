@@ -385,7 +385,6 @@ dependencies {
 
     // DataStore
     implementation(libs.datastore.preferences)
-    implementation(libs.glance.appwidget)
 
     // Splash Screen
     implementation(libs.splashscreen)

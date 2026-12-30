@@ -4692,6 +4692,13 @@
     <string name="widget_panel_ideas">想法</string>
     <string name="widget_panel_memos">备忘</string>
     <string name="widget_panel_refresh">刷新</string>
+    <string name="widget_panel_refreshing">正在刷新…</string>
+    <string name="widget_panel_refreshed">%1$s已刷新 %2$s</string>
+    <string name="widget_panel_refresh_failed">刷新失败：%1$s</string>
+    <string name="widget_panel_updated_at">更新于 %1$s</string>
+    <string name="widget_panel_timeout">超时</string>
+    <string name="widget_panel_disconnected">未连接</string>
+    <string name="widget_panel_fetch_error">取数失败</string>
     <string name="widget_panel_loading">正在获取…</string>
     <string name="widget_panel_unavailable">无法获取</string>
     <string name="widget_panel_last_success">上次成功：%1$s</string>
